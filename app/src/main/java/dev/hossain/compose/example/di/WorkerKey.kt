@@ -21,7 +21,7 @@ import kotlin.reflect.KClass
  *     @WorkerKey(SampleWorker::class)
  *     @ContributesIntoMap(AppScope::class, binding = binding<WorkerInstanceFactory<*>>())
  *     @AssistedFactory
- *     abstract class Factory : WorkerInstanceFactory<SampleWorker>
+ *     internal interface Factory : WorkerInstanceFactory<SampleWorker>
  * }
  * ```
  *
