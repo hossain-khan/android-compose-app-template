@@ -4,7 +4,6 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.kotlin.parcelize)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.kotlinx.kover)
     alias(libs.plugins.metro)
@@ -155,7 +154,6 @@ kover {
                     "androidx.compose.runtime.ComposableTarget",
                     "androidx.compose.ui.tooling.preview.Preview",
                     "*Composable",
-                    "*Parcelize",
                     "*Preview",
                     "javax.annotation.processing.Generated",
                 )
@@ -204,8 +202,8 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.okhttp.logging.interceptor)
     implementation(libs.retrofit)
+    implementation(libs.retrofit.converter.kotlinx.serialization)
     implementation(libs.kotlinx.serialization.json)
-    implementation(libs.retrofit.kotlinx.serialization.converter)
 
     // Testing
     androidTestImplementation(libs.androidx.espresso.core)
