@@ -269,11 +269,10 @@ data object HomeScreen : Screen {
 
 @CircuitInject(HomeScreen::class, AppScope::class)
 @Inject
-class HomePresenter
-    constructor() : Presenter<HomeScreen.State> {
-        @Composable
-        override fun present(): HomeScreen.State = HomeScreen.State
-    }
+class HomePresenter : Presenter<HomeScreen.State> {
+    @Composable
+    override fun present(): HomeScreen.State = HomeScreen.State
+}
 
 @CircuitInject(HomeScreen::class, AppScope::class)
 @Composable

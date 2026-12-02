@@ -99,67 +99,66 @@ data class DetailScreen(
 
 // See https://slackhq.github.io/circuit/presenter/
 @AssistedInject
-class DetailPresenter
-    constructor(
-        @Assisted private val navigator: Navigator,
-        @Assisted private val screen: DetailScreen,
-        private val emailRepository: EmailRepository,
-        private val exampleEmailValidator: ExampleEmailValidator,
-    ) : Presenter<DetailScreen.State> {
-        @Composable
-        override fun present(): DetailScreen.State {
-            var email by retain { mutableStateOf<Email?>(null) }
-            var errorMessage by retain { mutableStateOf<String?>(null) }
-            var retryTrigger by retain { mutableStateOf(0) }
+class DetailPresenter(
+    @Assisted private val navigator: Navigator,
+    @Assisted private val screen: DetailScreen,
+    private val emailRepository: EmailRepository,
+    private val exampleEmailValidator: ExampleEmailValidator,
+) : Presenter<DetailScreen.State> {
+    @Composable
+    override fun present(): DetailScreen.State {
+        var email by retain { mutableStateOf<Email?>(null) }
+        var errorMessage by retain { mutableStateOf<String?>(null) }
+        var retryTrigger by retain { mutableStateOf(0) }
 
-            LaunchedEffect(retryTrigger) {
-                email = null
-                errorMessage = null
-                try {
-                    val loadedEmail = emailRepository.getEmail(screen.emailId)
-                    email = loadedEmail
-                    if (loadedEmail == null) {
-                        errorMessage = "Email not found"
-                    } else if (!loadedEmail.isRead) {
-                        try {
-                            email = emailRepository.updateEmailReadStatus(screen.emailId, isRead = true)
-                        } catch (_: Exception) {
-                        }
+        LaunchedEffect(retryTrigger) {
+            email = null
+            errorMessage = null
+            try {
+                val loadedEmail = emailRepository.getEmail(screen.emailId)
+                email = loadedEmail
+                if (loadedEmail == null) {
+                    errorMessage = "Email not found"
+                } else if (!loadedEmail.isRead) {
+                    try {
+                        email = emailRepository.updateEmailReadStatus(screen.emailId, isRead = true)
+                    } catch (_: Exception) {
                     }
-                } catch (e: Exception) {
-                    errorMessage = e.message ?: "Unknown error"
                 }
-            }
-
-            val eventSink: (DetailScreen.Event) -> Unit = { event ->
-                when (event) {
-                    DetailScreen.Event.BackClicked -> navigator.pop()
-                    DetailScreen.Event.Retry -> retryTrigger++
-                }
-            }
-
-            // Example usage of the validator that is injected in this presenter
-            email?.let {
-                val allValidEmail = it.recipients.all { r -> exampleEmailValidator.isValidEmail(r) }
-                Log.d("DetailPresenter", "Is ${it.recipients} valid: $allValidEmail")
-            }
-
-            return when {
-                errorMessage != null -> DetailScreen.State.Error(errorMessage!!, eventSink)
-                email != null -> DetailScreen.State.Success(email!!, eventSink)
-                else -> DetailScreen.State.Loading
+            } catch (e: Exception) {
+                errorMessage = e.message ?: "Unknown error"
             }
         }
 
-        @CircuitInject(DetailScreen::class, AppScope::class)
-        @AssistedFactory
-        fun interface Factory {
-            fun create(
-                navigator: Navigator,
-                screen: DetailScreen,
-            ): DetailPresenter
+        val eventSink: (DetailScreen.Event) -> Unit = { event ->
+            when (event) {
+                DetailScreen.Event.BackClicked -> navigator.pop()
+                DetailScreen.Event.Retry -> retryTrigger++
+            }
+        }
+
+        // Example usage of the validator that is injected in this presenter
+        email?.let {
+            val allValidEmail = it.recipients.all { r -> exampleEmailValidator.isValidEmail(r) }
+            Log.d("DetailPresenter", "Is ${it.recipients} valid: $allValidEmail")
+        }
+
+        return when {
+            errorMessage != null -> DetailScreen.State.Error(errorMessage!!, eventSink)
+            email != null -> DetailScreen.State.Success(email!!, eventSink)
+            else -> DetailScreen.State.Loading
         }
     }
+
+    @CircuitInject(DetailScreen::class, AppScope::class)
+    @AssistedFactory
+    fun interface Factory {
+        fun create(
+            navigator: Navigator,
+            screen: DetailScreen,
+        ): DetailPresenter
+    }
+}
 
 @CircuitInject(DetailScreen::class, AppScope::class)
 @OptIn(ExperimentalMaterial3Api::class)

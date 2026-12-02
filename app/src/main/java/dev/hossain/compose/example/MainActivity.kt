@@ -24,7 +24,6 @@ import dev.hossain.compose.example.data.preferences.UserPreferencesRepository
 import dev.hossain.compose.example.ui.theme.CircuitAppTheme
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
-import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.android.ActivityKey
 
@@ -37,7 +36,7 @@ import dev.zacsweers.metrox.android.ActivityKey
  * Key Metro features demonstrated:
  * - [ActivityKey]: Map key annotation with implicit class key for multibinding
  * - [ContributesIntoMap]: Contributes this Activity to the multibinding map
- * - [Inject]: Marks this class for constructor injection (implicit with `@ContributesIntoMap`)
+ * - [@Inject][dev.zacsweers.metro.Inject]: Marks this class for constructor injection (implicit with `@ContributesIntoMap`)
  * - [binding]: Type-safe binding helper for specifying the bound type
  *
  * The Activity receives its dependencies ([Circuit]) through constructor injection,
@@ -47,7 +46,7 @@ import dev.zacsweers.metrox.android.ActivityKey
  * See https://zacsweers.github.io/metro/latest/bindings/#multibindings for multibindings.
  * See https://zacsweers.github.io/metro/latest/aggregation/ for contribution.
  *
- * Note: [@Inject][Inject] is now implicit when using [@ContributesIntoMap][ContributesIntoMap]
+ * Note: [@Inject][dev.zacsweers.metro.Inject] is now implicit when using [@ContributesIntoMap][ContributesIntoMap]
  * as of Metro 0.10.0 with `contributesAsInject` enabled by default.
  */
 @ActivityKey

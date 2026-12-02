@@ -167,201 +167,200 @@ data object InboxScreen : Screen {
 }
 
 @AssistedInject
-class InboxPresenter
-    constructor(
-        @Assisted private val navigator: Navigator,
-        private val emailRepository: EmailRepository,
-        private val appVersionService: AppVersionService,
-        private val networkMonitor: NetworkMonitor,
-        private val userPreferencesRepository: UserPreferencesRepository,
-    ) : Presenter<InboxScreen.State> {
-        @Composable
-        override fun present(): InboxScreen.State {
-            var emails by retain { mutableStateOf<List<Email>?>(null) }
-            var selectedTab by retain { mutableStateOf(ScreenTab.INBOX) }
-            var errorMessage by retain { mutableStateOf<String?>(null) }
-            var showAppInfo by retain { mutableStateOf(false) }
-            var isRefreshing by retain { mutableStateOf(false) }
-            var searchQuery by retain { mutableStateOf("") }
-            var retryTrigger by retain { mutableStateOf(0) }
-            var pendingDeleteId by retain { mutableStateOf<String?>(null) }
+class InboxPresenter(
+    @Assisted private val navigator: Navigator,
+    private val emailRepository: EmailRepository,
+    private val appVersionService: AppVersionService,
+    private val networkMonitor: NetworkMonitor,
+    private val userPreferencesRepository: UserPreferencesRepository,
+) : Presenter<InboxScreen.State> {
+    @Composable
+    override fun present(): InboxScreen.State {
+        var emails by retain { mutableStateOf<List<Email>?>(null) }
+        var selectedTab by retain { mutableStateOf(ScreenTab.INBOX) }
+        var errorMessage by retain { mutableStateOf<String?>(null) }
+        var showAppInfo by retain { mutableStateOf(false) }
+        var isRefreshing by retain { mutableStateOf(false) }
+        var searchQuery by retain { mutableStateOf("") }
+        var retryTrigger by retain { mutableStateOf(0) }
+        var pendingDeleteId by retain { mutableStateOf<String?>(null) }
 
-            val isOnline by networkMonitor.isOnline.collectAsState(initial = true)
-            val showUnreadOnly by userPreferencesRepository.showUnreadOnly.collectAsState(initial = false)
-            val themeMode by userPreferencesRepository.themeMode.collectAsState(initial = ThemeMode.SYSTEM)
-            val scope = rememberCoroutineScope()
+        val isOnline by networkMonitor.isOnline.collectAsState(initial = true)
+        val showUnreadOnly by userPreferencesRepository.showUnreadOnly.collectAsState(initial = false)
+        val themeMode by userPreferencesRepository.themeMode.collectAsState(initial = ThemeMode.SYSTEM)
+        val scope = rememberCoroutineScope()
 
-            var lastSelectedTab by retain { mutableStateOf(ScreenTab.INBOX) }
-            var lastRetryTrigger by retain { mutableStateOf(0) }
-            if (selectedTab != lastSelectedTab || retryTrigger != lastRetryTrigger) {
-                if (!isRefreshing) {
-                    emails = null
-                }
-                lastSelectedTab = selectedTab
-                lastRetryTrigger = retryTrigger
+        var lastSelectedTab by retain { mutableStateOf(ScreenTab.INBOX) }
+        var lastRetryTrigger by retain { mutableStateOf(0) }
+        if (selectedTab != lastSelectedTab || retryTrigger != lastRetryTrigger) {
+            if (!isRefreshing) {
+                emails = null
             }
+            lastSelectedTab = selectedTab
+            lastRetryTrigger = retryTrigger
+        }
 
-            LaunchedEffect(selectedTab, retryTrigger) {
-                if (!isRefreshing) {
-                    emails = null
-                }
-                errorMessage = null
-                try {
-                    emails =
-                        when (selectedTab) {
-                            ScreenTab.INBOX -> emailRepository.getInboxEmails()
-                            ScreenTab.DRAFTS -> emailRepository.getDraftEmails()
-                            ScreenTab.SENT -> emailRepository.getSentEmails()
+        LaunchedEffect(selectedTab, retryTrigger) {
+            if (!isRefreshing) {
+                emails = null
+            }
+            errorMessage = null
+            try {
+                emails =
+                    when (selectedTab) {
+                        ScreenTab.INBOX -> emailRepository.getInboxEmails()
+                        ScreenTab.DRAFTS -> emailRepository.getDraftEmails()
+                        ScreenTab.SENT -> emailRepository.getSentEmails()
+                    }
+            } catch (e: Exception) {
+                errorMessage = e.message ?: "Unknown error"
+            } finally {
+                isRefreshing = false
+            }
+        }
+
+        LaunchedEffect(emailRepository) {
+            emailRepository.updates.collect {
+                retryTrigger++
+            }
+        }
+
+        LaunchedEffect(pendingDeleteId) {
+            val id = pendingDeleteId ?: return@LaunchedEffect
+            try {
+                emailRepository.deleteDraft(id)
+            } catch (e: Exception) {
+                retryTrigger++
+            } finally {
+                pendingDeleteId = null
+            }
+        }
+
+        val eventSink: (InboxScreen.Event) -> Unit = { event ->
+            when (event) {
+                is InboxScreen.Event.EmailClicked -> {
+                    scope.launch {
+                        try {
+                            emailRepository.updateEmailReadStatus(event.emailId, isRead = true)
+                        } catch (_: Exception) {
                         }
-                } catch (e: Exception) {
-                    errorMessage = e.message ?: "Unknown error"
-                } finally {
-                    isRefreshing = false
+                    }
+                    navigator.goTo(DetailScreen(event.emailId))
                 }
-            }
 
-            LaunchedEffect(emailRepository) {
-                emailRepository.updates.collect {
+                is InboxScreen.Event.DraftClicked -> {
+                    navigator.goTo(ComposeEmailScreen(draftId = event.draftId))
+                }
+
+                is InboxScreen.Event.DeleteDraft -> {
+                    emails = emails?.filter { it.id != event.draftId }
+                    pendingDeleteId = event.draftId
+                }
+
+                is InboxScreen.Event.TabSelected -> {
+                    selectedTab = event.tab
+                }
+
+                InboxScreen.Event.InfoClicked -> {
+                    showAppInfo = true
+                }
+
+                InboxScreen.Event.InfoDismissed -> {
+                    showAppInfo = false
+                }
+
+                InboxScreen.Event.Retry -> {
                     retryTrigger++
                 }
-            }
 
-            LaunchedEffect(pendingDeleteId) {
-                val id = pendingDeleteId ?: return@LaunchedEffect
-                try {
-                    emailRepository.deleteDraft(id)
-                } catch (e: Exception) {
+                InboxScreen.Event.OnNewEmail -> {
+                    navigator.goTo(ComposeEmailScreen())
+                }
+
+                InboxScreen.Event.OnRefresh -> {
+                    isRefreshing = true
                     retryTrigger++
-                } finally {
-                    pendingDeleteId = null
                 }
-            }
 
-            val eventSink: (InboxScreen.Event) -> Unit = { event ->
-                when (event) {
-                    is InboxScreen.Event.EmailClicked -> {
-                        scope.launch {
-                            try {
-                                emailRepository.updateEmailReadStatus(event.emailId, isRead = true)
-                            } catch (_: Exception) {
-                            }
-                        }
-                        navigator.goTo(DetailScreen(event.emailId))
+                is InboxScreen.Event.OnSearchQueryChanged -> {
+                    searchQuery = event.query
+                }
+
+                is InboxScreen.Event.OnToggleUnreadFilter -> {
+                    scope.launch {
+                        userPreferencesRepository.setShowUnreadOnly(event.unreadOnly)
                     }
+                }
 
-                    is InboxScreen.Event.DraftClicked -> {
-                        navigator.goTo(ComposeEmailScreen(draftId = event.draftId))
+                is InboxScreen.Event.OnSetThemeMode -> {
+                    scope.launch {
+                        userPreferencesRepository.setThemeMode(event.themeMode)
                     }
+                }
 
-                    is InboxScreen.Event.DeleteDraft -> {
-                        emails = emails?.filter { it.id != event.draftId }
-                        pendingDeleteId = event.draftId
-                    }
-
-                    is InboxScreen.Event.TabSelected -> {
-                        selectedTab = event.tab
-                    }
-
-                    InboxScreen.Event.InfoClicked -> {
-                        showAppInfo = true
-                    }
-
-                    InboxScreen.Event.InfoDismissed -> {
-                        showAppInfo = false
-                    }
-
-                    InboxScreen.Event.Retry -> {
-                        retryTrigger++
-                    }
-
-                    InboxScreen.Event.OnNewEmail -> {
-                        navigator.goTo(ComposeEmailScreen())
-                    }
-
-                    InboxScreen.Event.OnRefresh -> {
-                        isRefreshing = true
-                        retryTrigger++
-                    }
-
-                    is InboxScreen.Event.OnSearchQueryChanged -> {
-                        searchQuery = event.query
-                    }
-
-                    is InboxScreen.Event.OnToggleUnreadFilter -> {
-                        scope.launch {
-                            userPreferencesRepository.setShowUnreadOnly(event.unreadOnly)
-                        }
-                    }
-
-                    is InboxScreen.Event.OnSetThemeMode -> {
-                        scope.launch {
-                            userPreferencesRepository.setThemeMode(event.themeMode)
-                        }
-                    }
-
-                    is InboxScreen.Event.OnToggleReadStatus -> {
-                        scope.launch {
-                            try {
-                                emailRepository.updateEmailReadStatus(event.emailId, event.isRead)
-                            } catch (_: Exception) {
-                            }
-                        }
-                    }
-
-                    InboxScreen.Event.OnResetDemoData -> {
-                        scope.launch {
-                            try {
-                                emailRepository.resetDemoData()
-                            } catch (_: Exception) {
-                            }
+                is InboxScreen.Event.OnToggleReadStatus -> {
+                    scope.launch {
+                        try {
+                            emailRepository.updateEmailReadStatus(event.emailId, event.isRead)
+                        } catch (_: Exception) {
                         }
                     }
                 }
-            }
 
-            val filteredEmails =
-                emails?.filter { email ->
-                    val matchesSearch =
-                        searchQuery.isBlank() ||
-                            email.subject.contains(searchQuery, ignoreCase = true) ||
-                            email.sender.contains(searchQuery, ignoreCase = true) ||
-                            email.body.contains(searchQuery, ignoreCase = true)
-                    val matchesUnread =
-                        !showUnreadOnly || email.status.equals("unread", ignoreCase = true)
-                    matchesSearch && matchesUnread
-                }
-
-            return when {
-                errorMessage != null -> {
-                    InboxScreen.State.Error(errorMessage!!, eventSink)
-                }
-
-                filteredEmails != null -> {
-                    InboxScreen.State.Success(
-                        emails = filteredEmails,
-                        selectedTab = selectedTab,
-                        showAppInfo = showAppInfo,
-                        isRefreshing = isRefreshing,
-                        searchQuery = searchQuery,
-                        showUnreadOnly = showUnreadOnly,
-                        themeMode = themeMode,
-                        isOnline = isOnline,
-                        eventSink = eventSink,
-                    )
-                }
-
-                else -> {
-                    InboxScreen.State.Loading
+                InboxScreen.Event.OnResetDemoData -> {
+                    scope.launch {
+                        try {
+                            emailRepository.resetDemoData()
+                        } catch (_: Exception) {
+                        }
+                    }
                 }
             }
         }
 
-        @CircuitInject(InboxScreen::class, AppScope::class)
-        @AssistedFactory
-        fun interface Factory {
-            fun create(navigator: Navigator): InboxPresenter
+        val filteredEmails =
+            emails?.filter { email ->
+                val matchesSearch =
+                    searchQuery.isBlank() ||
+                        email.subject.contains(searchQuery, ignoreCase = true) ||
+                        email.sender.contains(searchQuery, ignoreCase = true) ||
+                        email.body.contains(searchQuery, ignoreCase = true)
+                val matchesUnread =
+                    !showUnreadOnly || email.status.equals("unread", ignoreCase = true)
+                matchesSearch && matchesUnread
+            }
+
+        return when {
+            errorMessage != null -> {
+                InboxScreen.State.Error(errorMessage!!, eventSink)
+            }
+
+            filteredEmails != null -> {
+                InboxScreen.State.Success(
+                    emails = filteredEmails,
+                    selectedTab = selectedTab,
+                    showAppInfo = showAppInfo,
+                    isRefreshing = isRefreshing,
+                    searchQuery = searchQuery,
+                    showUnreadOnly = showUnreadOnly,
+                    themeMode = themeMode,
+                    isOnline = isOnline,
+                    eventSink = eventSink,
+                )
+            }
+
+            else -> {
+                InboxScreen.State.Loading
+            }
         }
     }
+
+    @CircuitInject(InboxScreen::class, AppScope::class)
+    @AssistedFactory
+    fun interface Factory {
+        fun create(navigator: Navigator): InboxPresenter
+    }
+}
 
 @CircuitInject(screen = InboxScreen::class, scope = AppScope::class)
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3AdaptiveApi::class, ExperimentalMaterial3ExpressiveApi::class)

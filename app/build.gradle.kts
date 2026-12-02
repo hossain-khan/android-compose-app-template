@@ -1,4 +1,3 @@
-import dev.zacsweers.metro.gradle.DelicateMetroGradleApi
 import dev.zacsweers.metro.gradle.ExperimentalMetroGradleApi
 import java.util.Properties
 
@@ -188,7 +187,6 @@ dependencies {
     implementation(libs.androidx.ui.text.google.fonts)
     implementation(libs.androidx.ui.tooling.preview)
 
-    implementation(libs.circuit.codegen.annotations)
     implementation(libs.circuit.foundation)
     implementation(libs.circuit.overlay)
     implementation(libs.circuit.serialization)
@@ -226,20 +224,13 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
 }
 
-val isReleaseBuild =
-    gradle.startParameter.taskNames.any {
-        it.contains("release", ignoreCase = true)
-    }
-
-@OptIn(DelicateMetroGradleApi::class, ExperimentalMetroGradleApi::class)
+@OptIn(ExperimentalMetroGradleApi::class)
 metro {
-    // Enable Metro debug mode and graph reports/stats for debug (non-release) builds.
-    // Release builds skip this overhead.
+    // Debug logging and graph reports are disabled by default to avoid build overhead.
+    // Enable on demand via Gradle properties when debugging or analyzing the graph:
+    //   ./gradlew :app:assembleDebug -Pmetro.debug=true
+    //   ./gradlew :app:generateDebugMetroGraphHtml -Pmetro.reportsDestination=reports/metro --rerun
     // See https://zacsweers.github.io/metro/latest/debugging/ and https://zacsweers.github.io/metro/latest/graph-analysis/
-    debug.set(!isReleaseBuild)
-    if (!isReleaseBuild) {
-        reportsDestination.set(layout.buildDirectory.dir("reports/metro"))
-    }
 
     // Generate top-level @Provides contribution providers instead of nested @Binds interfaces,
     // allowing contributed implementation classes to remain internal.

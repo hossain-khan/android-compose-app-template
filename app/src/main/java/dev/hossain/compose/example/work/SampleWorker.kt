@@ -66,5 +66,5 @@ class SampleWorker(
         binding = binding<WorkerInstanceFactory<*>>(),
     )
     @AssistedFactory
-    abstract class Factory : WorkerInstanceFactory<SampleWorker>
+    internal interface Factory : WorkerInstanceFactory<SampleWorker>
 }

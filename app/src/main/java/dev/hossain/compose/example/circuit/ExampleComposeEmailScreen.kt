@@ -112,146 +112,145 @@ data class ComposeEmailScreen(
 private enum class PendingAction { SAVE_DRAFT, SEND }
 
 @AssistedInject
-class ComposeEmailPresenter
-    constructor(
-        @Assisted private val navigator: Navigator,
-        @Assisted private val screen: ComposeEmailScreen,
-        private val emailRepository: EmailRepository,
-    ) : Presenter<ComposeEmailScreen.State> {
-        @Composable
-        override fun present(): ComposeEmailScreen.State {
-            var to by retain { mutableStateOf("") }
-            var subject by retain { mutableStateOf("") }
-            var body by retain { mutableStateOf("") }
-            var isSaving by retain { mutableStateOf(false) }
-            var isLoading by retain { mutableStateOf(screen.draftId != null) }
-            var loadError by retain { mutableStateOf<String?>(null) }
-            var actionError by retain { mutableStateOf<String?>(null) }
-            var loadedDraft by retain { mutableStateOf<Email?>(null) }
-            var pendingAction by retain { mutableStateOf<PendingAction?>(null) }
+class ComposeEmailPresenter(
+    @Assisted private val navigator: Navigator,
+    @Assisted private val screen: ComposeEmailScreen,
+    private val emailRepository: EmailRepository,
+) : Presenter<ComposeEmailScreen.State> {
+    @Composable
+    override fun present(): ComposeEmailScreen.State {
+        var to by retain { mutableStateOf("") }
+        var subject by retain { mutableStateOf("") }
+        var body by retain { mutableStateOf("") }
+        var isSaving by retain { mutableStateOf(false) }
+        var isLoading by retain { mutableStateOf(screen.draftId != null) }
+        var loadError by retain { mutableStateOf<String?>(null) }
+        var actionError by retain { mutableStateOf<String?>(null) }
+        var loadedDraft by retain { mutableStateOf<Email?>(null) }
+        var pendingAction by retain { mutableStateOf<PendingAction?>(null) }
 
-            // Load the draft if editing an existing one
-            LaunchedEffect(screen.draftId) {
-                if (screen.draftId != null && loadedDraft == null) {
-                    isLoading = true
-                    loadError = null
-                    try {
-                        val drafts = emailRepository.getDraftEmails()
-                        val draft = drafts.find { it.id == screen.draftId }
-                        if (draft != null) {
-                            to = draft.recipients.joinToString(", ")
-                            subject = draft.subject
-                            body = draft.body
-                            loadedDraft = draft
-                        } else {
-                            loadError = "Draft not found"
-                        }
-                    } catch (e: Exception) {
-                        loadError = e.message ?: "Failed to load draft"
-                    } finally {
-                        isLoading = false
+        // Load the draft if editing an existing one
+        LaunchedEffect(screen.draftId) {
+            if (screen.draftId != null && loadedDraft == null) {
+                isLoading = true
+                loadError = null
+                try {
+                    val drafts = emailRepository.getDraftEmails()
+                    val draft = drafts.find { it.id == screen.draftId }
+                    if (draft != null) {
+                        to = draft.recipients.joinToString(", ")
+                        subject = draft.subject
+                        body = draft.body
+                        loadedDraft = draft
+                    } else {
+                        loadError = "Draft not found"
                     }
+                } catch (e: Exception) {
+                    loadError = e.message ?: "Failed to load draft"
+                } finally {
+                    isLoading = false
                 }
             }
+        }
 
-            // Execute pending save/send actions
-            LaunchedEffect(pendingAction) {
-                val action = pendingAction ?: return@LaunchedEffect
-                try {
-                    when (action) {
-                        PendingAction.SAVE_DRAFT -> emailRepository.saveDraft(to, subject, body)
-                        PendingAction.SEND -> emailRepository.sendEmail(to, subject, body, screen.draftId)
-                    }
-                    navigator.pop()
-                } catch (e: HttpException) {
-                    val errorBody = e.response()?.errorBody()?.string()
-                    val parsedError =
-                        try {
-                            if (!errorBody.isNullOrBlank()) {
-                                val json = JSONObject(errorBody)
-                                if (json.has("error")) json.getString("error") else null
-                            } else {
-                                null
-                            }
-                        } catch (jsonEx: Exception) {
+        // Execute pending save/send actions
+        LaunchedEffect(pendingAction) {
+            val action = pendingAction ?: return@LaunchedEffect
+            try {
+                when (action) {
+                    PendingAction.SAVE_DRAFT -> emailRepository.saveDraft(to, subject, body)
+                    PendingAction.SEND -> emailRepository.sendEmail(to, subject, body, screen.draftId)
+                }
+                navigator.pop()
+            } catch (e: HttpException) {
+                val errorBody = e.response()?.errorBody()?.string()
+                val parsedError =
+                    try {
+                        if (!errorBody.isNullOrBlank()) {
+                            val json = JSONObject(errorBody)
+                            if (json.has("error")) json.getString("error") else null
+                        } else {
                             null
                         }
-                    actionError = parsedError ?: e.message() ?: "Operation failed"
-                } catch (e: Exception) {
-                    actionError = e.message ?: "Operation failed"
-                } finally {
-                    isSaving = false
-                    pendingAction = null
-                }
+                    } catch (jsonEx: Exception) {
+                        null
+                    }
+                actionError = parsedError ?: e.message() ?: "Operation failed"
+            } catch (e: Exception) {
+                actionError = e.message ?: "Operation failed"
+            } finally {
+                isSaving = false
+                pendingAction = null
             }
+        }
 
-            val eventSink: (ComposeEmailScreen.Event) -> Unit = { event ->
-                when (event) {
-                    is ComposeEmailScreen.Event.OnToChanged -> {
-                        to = event.to
-                        actionError = null
-                    }
-
-                    is ComposeEmailScreen.Event.OnSubjectChanged -> {
-                        subject = event.subject
-                        actionError = null
-                    }
-
-                    is ComposeEmailScreen.Event.OnBodyChanged -> {
-                        body = event.body
-                        actionError = null
-                    }
-
-                    ComposeEmailScreen.Event.OnBack -> {
-                        navigator.pop()
-                    }
-
-                    ComposeEmailScreen.Event.OnSaveDraft -> {
-                        isSaving = true
-                        pendingAction = PendingAction.SAVE_DRAFT
-                    }
-
-                    ComposeEmailScreen.Event.OnSend -> {
-                        isSaving = true
-                        pendingAction = PendingAction.SEND
-                    }
-                }
-            }
-
-            return when {
-                isLoading -> {
-                    ComposeEmailScreen.State.Loading
+        val eventSink: (ComposeEmailScreen.Event) -> Unit = { event ->
+            when (event) {
+                is ComposeEmailScreen.Event.OnToChanged -> {
+                    to = event.to
+                    actionError = null
                 }
 
-                loadError != null -> {
-                    ComposeEmailScreen.State.Error(
-                        message = loadError!!,
-                        eventSink = eventSink,
-                    )
+                is ComposeEmailScreen.Event.OnSubjectChanged -> {
+                    subject = event.subject
+                    actionError = null
                 }
 
-                else -> {
-                    ComposeEmailScreen.State.Success(
-                        to = to,
-                        subject = subject,
-                        body = body,
-                        isSaving = isSaving,
-                        errorMessage = actionError,
-                        eventSink = eventSink,
-                    )
+                is ComposeEmailScreen.Event.OnBodyChanged -> {
+                    body = event.body
+                    actionError = null
+                }
+
+                ComposeEmailScreen.Event.OnBack -> {
+                    navigator.pop()
+                }
+
+                ComposeEmailScreen.Event.OnSaveDraft -> {
+                    isSaving = true
+                    pendingAction = PendingAction.SAVE_DRAFT
+                }
+
+                ComposeEmailScreen.Event.OnSend -> {
+                    isSaving = true
+                    pendingAction = PendingAction.SEND
                 }
             }
         }
 
-        @CircuitInject(ComposeEmailScreen::class, AppScope::class)
-        @AssistedFactory
-        fun interface Factory {
-            fun create(
-                navigator: Navigator,
-                screen: ComposeEmailScreen,
-            ): ComposeEmailPresenter
+        return when {
+            isLoading -> {
+                ComposeEmailScreen.State.Loading
+            }
+
+            loadError != null -> {
+                ComposeEmailScreen.State.Error(
+                    message = loadError!!,
+                    eventSink = eventSink,
+                )
+            }
+
+            else -> {
+                ComposeEmailScreen.State.Success(
+                    to = to,
+                    subject = subject,
+                    body = body,
+                    isSaving = isSaving,
+                    errorMessage = actionError,
+                    eventSink = eventSink,
+                )
+            }
         }
     }
+
+    @CircuitInject(ComposeEmailScreen::class, AppScope::class)
+    @AssistedFactory
+    fun interface Factory {
+        fun create(
+            navigator: Navigator,
+            screen: ComposeEmailScreen,
+        ): ComposeEmailPresenter
+    }
+}
 
 @CircuitInject(ComposeEmailScreen::class, AppScope::class)
 @OptIn(ExperimentalMaterial3Api::class)
