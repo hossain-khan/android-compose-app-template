@@ -17,23 +17,34 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,11 +57,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.runtime.CircuitUiEvent
 import com.slack.circuit.runtime.CircuitUiState
@@ -94,6 +108,8 @@ data class DetailScreen(
     sealed interface Event : CircuitUiEvent {
         data object BackClicked : Event
 
+        data object ReplyClicked : Event
+
         data object Retry : Event
     }
 }
@@ -134,6 +150,7 @@ class DetailPresenter(
         val eventSink: (DetailScreen.Event) -> Unit = { event ->
             when (event) {
                 DetailScreen.Event.BackClicked -> navigator.pop()
+                DetailScreen.Event.ReplyClicked -> navigator.goTo(ComposeEmailScreen())
                 DetailScreen.Event.Retry -> retryTrigger++
             }
         }
@@ -162,7 +179,7 @@ class DetailPresenter(
 }
 
 @CircuitInject(DetailScreen::class, AppScope::class)
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun EmailDetailContent(
     state: DetailScreen.State,
@@ -219,72 +236,145 @@ fun EmailDetailContent(
 
         is DetailScreen.State.Success -> {
             val email = state.email
-            Scaffold(
-                modifier = modifier,
-                topBar = {
-                    TopAppBar(
-                        title = { Text(email.subject, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        navigationIcon = {
-                            IconButton(onClick = { state.eventSink(DetailScreen.Event.BackClicked) }) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.arrow_back_24dp),
-                                    contentDescription = "Back",
-                                )
+            val gradientTopColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.14f)
+            val surfaceColor = MaterialTheme.colorScheme.surface
+            Box(
+                modifier =
+                    modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colorStops =
+                                    arrayOf(
+                                        0.0f to gradientTopColor,
+                                        0.3f to surfaceColor,
+                                    ),
+                            ),
+                        ),
+            ) {
+                Scaffold(
+                    containerColor = Color.Transparent,
+                    topBar = {
+                        CenterAlignedTopAppBar(
+                            title = { Text(email.subject, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            colors =
+                                TopAppBarDefaults.topAppBarColors(
+                                    containerColor = Color.Transparent,
+                                ),
+                            navigationIcon = {
+                                IconButton(onClick = { state.eventSink(DetailScreen.Event.BackClicked) }) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.arrow_back_24dp),
+                                        contentDescription = "Back",
+                                    )
+                                }
+                            },
+                        )
+                    },
+                ) { innerPadding ->
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .padding(innerPadding)
+                                .consumeWindowInsets(innerPadding),
+                    ) {
+                        Column(
+                            Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+                        ) {
+                            Surface(
+                                shape = MaterialTheme.shapes.large,
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .size(44.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.primaryContainer),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = email.sender.take(1).uppercase(),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        )
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                text = email.sender,
+                                                modifier = Modifier.weight(1f),
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                            Text(
+                                                text = email.timestamp,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        Text(
+                                            text = "To: ${email.recipients.joinToString(", ")}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
                             }
-                        },
-                    )
-                },
-            ) { innerPadding ->
-                Column(
-                    Modifier
-                        .padding(innerPadding)
-                        .consumeWindowInsets(innerPadding)
-                        .padding(16.dp)
-                        .verticalScroll(rememberScrollState()),
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Image(
-                            painter = painterResource(id = R.drawable.baseline_person_24),
+                            Spacer(modifier = Modifier.height(20.dp))
+                            Text(
+                                text = email.body,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+
+                        HorizontalFloatingToolbar(
                             modifier =
                                 Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.tertiary)
-                                    .padding(4.dp),
-                            colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onTertiary),
-                            contentDescription = null,
+                                    .align(Alignment.BottomCenter)
+                                    .offset(y = -FloatingToolbarDefaults.ScreenOffset)
+                                    .zIndex(1f),
+                            expanded = true,
+                            leadingContent = {
+                                IconButton(onClick = { state.eventSink(DetailScreen.Event.BackClicked) }) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.arrow_back_24dp),
+                                        contentDescription = "Back",
+                                    )
+                                }
+                            },
+                            trailingContent = {
+                                IconButton(onClick = { state.eventSink(DetailScreen.Event.ReplyClicked) }) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.edit_24dp),
+                                        contentDescription = "Compose",
+                                    )
+                                }
+                            },
+                            content = {
+                                FilledIconButton(
+                                    modifier = Modifier.width(64.dp),
+                                    onClick = { state.eventSink(DetailScreen.Event.ReplyClicked) },
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.send_24dp),
+                                        contentDescription = "Reply",
+                                    )
+                                }
+                            },
                         )
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row {
-                                Text(
-                                    text = email.sender,
-                                    modifier = Modifier.weight(1f),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                Text(
-                                    text = email.timestamp,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.alpha(0.5f),
-                                )
-                            }
-                            Text(text = email.subject, style = MaterialTheme.typography.labelMedium)
-                            Row {
-                                Text(
-                                    "To: ",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                Text(
-                                    text = email.recipients.joinToString(","),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    modifier = Modifier.alpha(0.5f),
-                                )
-                            }
-                        }
                     }
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
-                    Text(text = email.body, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
