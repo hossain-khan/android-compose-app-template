@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -26,7 +27,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,6 +39,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
@@ -297,138 +300,159 @@ fun ComposeEmailContent(
         }
 
         is ComposeEmailScreen.State.Success -> {
-            Scaffold(
-                modifier = modifier,
-                topBar = {
-                    TopAppBar(
-                        title = { Text("Compose Email") },
-                        navigationIcon = {
-                            IconButton(onClick = { state.eventSink(ComposeEmailScreen.Event.OnBack) }) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.arrow_back_24dp),
-                                    contentDescription = "Back",
-                                )
-                            }
-                        },
-                    )
-                },
-            ) { innerPadding ->
-                val focusManager = LocalFocusManager.current
+            val gradientTopColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.14f)
+            val surfaceColor = MaterialTheme.colorScheme.surface
+            Box(
+                modifier =
+                    modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colorStops =
+                                    arrayOf(
+                                        0.0f to gradientTopColor,
+                                        0.3f to surfaceColor,
+                                    ),
+                            ),
+                        ),
+            ) {
+                Scaffold(
+                    containerColor = Color.Transparent,
+                    topBar = {
+                        CenterAlignedTopAppBar(
+                            title = { Text("Compose Email") },
+                            colors =
+                                TopAppBarDefaults.topAppBarColors(
+                                    containerColor = Color.Transparent,
+                                ),
+                            navigationIcon = {
+                                IconButton(onClick = { state.eventSink(ComposeEmailScreen.Event.OnBack) }) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.arrow_back_24dp),
+                                        contentDescription = "Back",
+                                    )
+                                }
+                            },
+                        )
+                    },
+                ) { innerPadding ->
+                    val focusManager = LocalFocusManager.current
 
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .padding(innerPadding)
-                            .consumeWindowInsets(innerPadding),
-                ) {
-                    Column(
+                    Box(
                         modifier =
                             Modifier
                                 .fillMaxSize()
-                                .imePadding()
-                                .verticalScroll(rememberScrollState())
-                                .padding(16.dp),
+                                .padding(innerPadding)
+                                .consumeWindowInsets(innerPadding),
                     ) {
-                        OutlinedTextField(
-                            value = state.to,
-                            onValueChange = { state.eventSink(ComposeEmailScreen.Event.OnToChanged(it)) },
-                            label = { Text("To") },
-                            leadingIcon = {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.baseline_person_24),
-                                    contentDescription = null,
-                                )
-                            },
-                            keyboardOptions =
-                                KeyboardOptions(
-                                    keyboardType = KeyboardType.Email,
-                                    imeAction = ImeAction.Next,
-                                ),
-                            keyboardActions =
-                                KeyboardActions(
-                                    onNext = { focusManager.moveFocus(FocusDirection.Down) },
-                                ),
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = !state.isSaving,
-                            singleLine = true,
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedTextField(
-                            value = state.subject,
-                            onValueChange = { state.eventSink(ComposeEmailScreen.Event.OnSubjectChanged(it)) },
-                            label = { Text("Subject") },
-                            leadingIcon = {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.edit_24dp),
-                                    contentDescription = null,
-                                )
-                            },
-                            keyboardOptions =
-                                KeyboardOptions(
-                                    keyboardType = KeyboardType.Text,
-                                    capitalization = KeyboardCapitalization.Sentences,
-                                    imeAction = ImeAction.Next,
-                                ),
-                            keyboardActions =
-                                KeyboardActions(
-                                    onNext = { focusManager.moveFocus(FocusDirection.Down) },
-                                ),
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = !state.isSaving,
-                            singleLine = true,
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedTextField(
-                            value = state.body,
-                            onValueChange = { state.eventSink(ComposeEmailScreen.Event.OnBodyChanged(it)) },
-                            label = { Text("Body") },
-                            keyboardOptions =
-                                KeyboardOptions(
-                                    keyboardType = KeyboardType.Text,
-                                    capitalization = KeyboardCapitalization.Sentences,
-                                ),
+                        Column(
                             modifier =
                                 Modifier
-                                    .fillMaxWidth()
-                                    .height(200.dp),
-                            enabled = !state.isSaving,
-                            maxLines = 10,
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        if (state.errorMessage != null) {
-                            Text(
-                                text = state.errorMessage,
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(bottom = 16.dp),
-                            )
-                        }
-                        Row(modifier = Modifier.fillMaxWidth()) {
-                            OutlinedButton(
-                                onClick = { state.eventSink(ComposeEmailScreen.Event.OnSaveDraft) },
-                                modifier = Modifier.weight(1f),
-                                enabled = !state.isSaving,
-                            ) {
-                                Text("Save Draft")
-                            }
-                            Spacer(modifier = Modifier.padding(horizontal = 8.dp))
-                            Button(
-                                onClick = { state.eventSink(ComposeEmailScreen.Event.OnSend) },
-                                modifier = Modifier.weight(1f),
-                                enabled = !state.isSaving,
-                            ) {
-                                Text("Send")
-                            }
-                        }
-                    }
-
-                    if (state.isSaving) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center,
+                                    .fillMaxSize()
+                                    .imePadding()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(16.dp),
                         ) {
-                            CircularProgressIndicator()
+                            OutlinedTextField(
+                                value = state.to,
+                                onValueChange = { state.eventSink(ComposeEmailScreen.Event.OnToChanged(it)) },
+                                label = { Text("To") },
+                                leadingIcon = {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.baseline_person_24),
+                                        contentDescription = null,
+                                    )
+                                },
+                                keyboardOptions =
+                                    KeyboardOptions(
+                                        keyboardType = KeyboardType.Email,
+                                        imeAction = ImeAction.Next,
+                                    ),
+                                keyboardActions =
+                                    KeyboardActions(
+                                        onNext = { focusManager.moveFocus(FocusDirection.Down) },
+                                    ),
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !state.isSaving,
+                                singleLine = true,
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = state.subject,
+                                onValueChange = { state.eventSink(ComposeEmailScreen.Event.OnSubjectChanged(it)) },
+                                label = { Text("Subject") },
+                                leadingIcon = {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.edit_24dp),
+                                        contentDescription = null,
+                                    )
+                                },
+                                keyboardOptions =
+                                    KeyboardOptions(
+                                        keyboardType = KeyboardType.Text,
+                                        capitalization = KeyboardCapitalization.Sentences,
+                                        imeAction = ImeAction.Next,
+                                    ),
+                                keyboardActions =
+                                    KeyboardActions(
+                                        onNext = { focusManager.moveFocus(FocusDirection.Down) },
+                                    ),
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !state.isSaving,
+                                singleLine = true,
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = state.body,
+                                onValueChange = { state.eventSink(ComposeEmailScreen.Event.OnBodyChanged(it)) },
+                                label = { Text("Body") },
+                                keyboardOptions =
+                                    KeyboardOptions(
+                                        keyboardType = KeyboardType.Text,
+                                        capitalization = KeyboardCapitalization.Sentences,
+                                    ),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(200.dp),
+                                enabled = !state.isSaving,
+                                maxLines = 10,
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            if (state.errorMessage != null) {
+                                Text(
+                                    text = state.errorMessage,
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(bottom = 16.dp),
+                                )
+                            }
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                OutlinedButton(
+                                    onClick = { state.eventSink(ComposeEmailScreen.Event.OnSaveDraft) },
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !state.isSaving,
+                                ) {
+                                    Text("Save Draft")
+                                }
+                                Spacer(modifier = Modifier.padding(horizontal = 8.dp))
+                                Button(
+                                    onClick = { state.eventSink(ComposeEmailScreen.Event.OnSend) },
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !state.isSaving,
+                                ) {
+                                    Text("Send")
+                                }
+                            }
+                        }
+
+                        if (state.isSaving) {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CircularProgressIndicator()
+                            }
                         }
                     }
                 }

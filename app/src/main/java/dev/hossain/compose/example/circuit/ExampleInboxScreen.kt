@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,7 +30,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -39,11 +43,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold
@@ -64,6 +69,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
@@ -510,78 +517,104 @@ fun Inbox(
                         },
                     )
                 } else {
-                    Scaffold(
-                        topBar = {
-                            TopAppBar(
-                                title = {
-                                    Text(
-                                        when (state.selectedTab) {
-                                            ScreenTab.INBOX -> "Inbox"
-                                            ScreenTab.DRAFTS -> "Drafts"
-                                            ScreenTab.SENT -> "Sent"
-                                        },
-                                    )
-                                },
-                                actions = {
-                                    if (state.selectedTab == ScreenTab.INBOX) {
-                                        IconButton(
-                                            onClick = { state.eventSink(InboxScreen.Event.InfoClicked) },
-                                        ) {
-                                            Icon(
-                                                painter = painterResource(id = R.drawable.baseline_info_24),
-                                                contentDescription = "App Info",
-                                            )
+                    val gradientTopColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.16f)
+                    val surfaceColor = MaterialTheme.colorScheme.surface
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colorStops =
+                                            arrayOf(
+                                                0.0f to gradientTopColor,
+                                                0.35f to surfaceColor,
+                                            ),
+                                    ),
+                                ),
+                    ) {
+                        Scaffold(
+                            containerColor = Color.Transparent,
+                            topBar = {
+                                CenterAlignedTopAppBar(
+                                    title = {
+                                        Text(
+                                            text =
+                                                when (state.selectedTab) {
+                                                    ScreenTab.INBOX -> "Inbox"
+                                                    ScreenTab.DRAFTS -> "Drafts"
+                                                    ScreenTab.SENT -> "Sent"
+                                                },
+                                            style = MaterialTheme.typography.titleLarge,
+                                        )
+                                    },
+                                    colors =
+                                        TopAppBarDefaults.topAppBarColors(
+                                            containerColor = Color.Transparent,
+                                            scrolledContainerColor =
+                                                MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.9f),
+                                        ),
+                                    actions = {
+                                        if (state.selectedTab == ScreenTab.INBOX) {
+                                            IconButton(
+                                                onClick = { state.eventSink(InboxScreen.Event.InfoClicked) },
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(id = R.drawable.baseline_info_24),
+                                                    contentDescription = "App Info",
+                                                )
+                                            }
                                         }
+                                    },
+                                )
+                            },
+                            floatingActionButton = {
+                                if (state.selectedTab != ScreenTab.SENT) {
+                                    FloatingActionButton(
+                                        onClick = { state.eventSink(InboxScreen.Event.OnNewEmail) },
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(id = R.drawable.add_24dp),
+                                            contentDescription = "New Email",
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        )
                                     }
-                                },
-                            )
-                        },
-                        floatingActionButton = {
-                            if (state.selectedTab != ScreenTab.SENT) {
-                                FloatingActionButton(
-                                    onClick = { state.eventSink(InboxScreen.Event.OnNewEmail) },
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                ) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.add_24dp),
-                                        contentDescription = "New Email",
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    )
                                 }
-                            }
-                        },
-                    ) { innerPadding ->
-                        Box(
-                            modifier =
-                                Modifier
-                                    .padding(innerPadding)
-                                    .consumeWindowInsets(innerPadding),
-                        ) {
-                            when (state.selectedTab) {
-                                ScreenTab.INBOX -> {
-                                    InboxListContent(
-                                        state = state,
-                                        isWideScreen = false,
-                                        onEmailClicked = { emailId ->
-                                            state.eventSink(InboxScreen.Event.EmailClicked(emailId))
-                                        },
-                                    )
-                                }
+                            },
+                        ) { innerPadding ->
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .padding(innerPadding)
+                                        .consumeWindowInsets(innerPadding),
+                            ) {
+                                when (state.selectedTab) {
+                                    ScreenTab.INBOX -> {
+                                        InboxListContent(
+                                            state = state,
+                                            isWideScreen = false,
+                                            onEmailClicked = { emailId ->
+                                                state.eventSink(InboxScreen.Event.EmailClicked(emailId))
+                                            },
+                                        )
+                                    }
 
-                                ScreenTab.DRAFTS -> {
-                                    DraftsListContent(
-                                        state = state,
-                                        onDraftClicked = { draftId ->
-                                            state.eventSink(InboxScreen.Event.DraftClicked(draftId))
-                                        },
-                                        onDelete = { draftId ->
-                                            state.eventSink(InboxScreen.Event.DeleteDraft(draftId))
-                                        },
-                                    )
-                                }
+                                    ScreenTab.DRAFTS -> {
+                                        DraftsListContent(
+                                            state = state,
+                                            onDraftClicked = { draftId ->
+                                                state.eventSink(InboxScreen.Event.DraftClicked(draftId))
+                                            },
+                                            onDelete = { draftId ->
+                                                state.eventSink(InboxScreen.Event.DeleteDraft(draftId))
+                                            },
+                                        )
+                                    }
 
-                                ScreenTab.SENT -> {
-                                    SentListContent(state = state)
+                                    ScreenTab.SENT -> {
+                                        SentListContent(state = state)
+                                    }
                                 }
                             }
                         }
@@ -661,7 +694,7 @@ fun SearchAndFilterHeader(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        OutlinedTextField(
+        TextField(
             value = searchQuery,
             onValueChange = onSearchQueryChanged,
             placeholder = { Text("Search emails...") },
@@ -682,6 +715,15 @@ fun SearchAndFilterHeader(
                 }
             },
             singleLine = true,
+            shape = CircleShape,
+            colors =
+                TextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    disabledIndicatorColor = Color.Transparent,
+                ),
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -726,9 +768,13 @@ fun InboxListContent(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding =
                         if (isWideScreen) {
-                            WindowInsets.navigationBars.asPaddingValues()
+                            val navBars = WindowInsets.navigationBars.asPaddingValues()
+                            PaddingValues(
+                                top = 4.dp,
+                                bottom = navBars.calculateBottomPadding() + 16.dp,
+                            )
                         } else {
-                            PaddingValues(0.dp)
+                            PaddingValues(top = 4.dp, bottom = 88.dp)
                         },
                 ) {
                     items(state.emails) { email ->
@@ -799,11 +845,26 @@ fun ExpressiveEmailItem(
         modifier =
             modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .padding(horizontal = 16.dp, vertical = 5.dp),
         shape = MaterialTheme.shapes.large,
+        border =
+            BorderStroke(
+                width = 1.dp,
+                color =
+                    if (!email.isRead) {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                    },
+            ),
         colors =
             androidx.compose.material3.CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                containerColor =
+                    if (!email.isRead) {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    },
             ),
     ) {
         Row(
@@ -913,8 +974,13 @@ fun ExpressiveDraftItem(
         modifier =
             modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .padding(horizontal = 16.dp, vertical = 5.dp),
         shape = MaterialTheme.shapes.large,
+        border =
+            BorderStroke(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+            ),
         colors =
             androidx.compose.material3.CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
