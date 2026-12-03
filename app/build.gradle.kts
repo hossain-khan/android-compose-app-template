@@ -22,8 +22,8 @@ android {
         applicationId = "dev.hossain.compose.example"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 13
-        versionName = "1.10.1"
+        versionCode = 14
+        versionName = "1.11.0"
 
         // Read key or other properties from local.properties
         val localProperties =
