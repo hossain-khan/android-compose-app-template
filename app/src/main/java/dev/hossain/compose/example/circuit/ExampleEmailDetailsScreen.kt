@@ -50,6 +50,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
@@ -126,7 +127,7 @@ class DetailPresenter(
     override fun present(): DetailScreen.State {
         var email by retain { mutableStateOf<Email?>(null) }
         var errorMessage by retain { mutableStateOf<String?>(null) }
-        var retryTrigger by retain { mutableStateOf(0) }
+        var retryTrigger by retain { mutableIntStateOf(0) }
 
         LaunchedEffect(retryTrigger) {
             email = null
