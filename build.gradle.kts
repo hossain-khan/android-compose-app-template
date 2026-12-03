@@ -11,10 +11,6 @@ plugins {
     // Project: https://developer.android.com/jetpack/compose
     alias(libs.plugins.kotlin.compose) apply false
 
-    // Applies the Kotlin Parcelize plugin.
-    // Project: https://developer.android.com/kotlin/parcelize
-    alias(libs.plugins.kotlin.parcelize) apply false
-
     // Applies the Metro plugin for dependency injection.
     // Metro is a multiplatform Kotlin dependency injection framework with familiar semantics,
     // compile-time validation, and excellent performance. It combines the best features of
