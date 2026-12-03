@@ -80,8 +80,6 @@ circuit-foundation = { group = "com.slack.circuit", name = "circuit-foundation",
 circuit-overlay = { group = "com.slack.circuit", name = "circuit-overlay", version.ref = "circuit" }
 circuit-serialization = { group = "com.slack.circuit", name = "circuit-serialization", version.ref = "circuit" }
 circuit-test = { group = "com.slack.circuit", name = "circuit-test", version.ref = "circuit" }
-circuitx-android = { group = "com.slack.circuit", name = "circuitx-android", version.ref = "circuit" }
-circuitx-effects = { group = "com.slack.circuit", name = "circuitx-effects", version.ref = "circuit" }
 circuitx-gestureNav = { group = "com.slack.circuit", name = "circuitx-gesture-navigation", version.ref = "circuit" }
 circuitx-overlays = { group = "com.slack.circuit", name = "circuitx-overlays", version.ref = "circuit" }
 

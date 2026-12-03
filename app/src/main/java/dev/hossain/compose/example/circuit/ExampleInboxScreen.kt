@@ -62,6 +62,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.retain.retain
@@ -195,7 +196,7 @@ class InboxPresenter(
         var showAppInfo by retain { mutableStateOf(false) }
         var isRefreshing by retain { mutableStateOf(false) }
         var searchQuery by retain { mutableStateOf("") }
-        var retryTrigger by retain { mutableStateOf(0) }
+        var retryTrigger by retain { mutableIntStateOf(0) }
         var pendingDeleteId by retain { mutableStateOf<String?>(null) }
 
         val isOnline by networkMonitor.isOnline.collectAsState(initial = true)
@@ -204,7 +205,7 @@ class InboxPresenter(
         val scope = rememberCoroutineScope()
 
         var lastSelectedTab by retain { mutableStateOf(ScreenTab.INBOX) }
-        var lastRetryTrigger by retain { mutableStateOf(0) }
+        var lastRetryTrigger by retain { mutableIntStateOf(0) }
         if (selectedTab != lastSelectedTab || retryTrigger != lastRetryTrigger) {
             if (!isRefreshing) {
                 emails = null

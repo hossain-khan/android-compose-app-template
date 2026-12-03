@@ -67,7 +67,8 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -188,8 +189,6 @@ dependencies {
     implementation(libs.circuit.foundation)
     implementation(libs.circuit.overlay)
     implementation(libs.circuit.serialization)
-    implementation(libs.circuitx.android)
-    implementation(libs.circuitx.effects)
     implementation(libs.circuitx.gestureNav)
     implementation(libs.circuitx.overlays)
 
