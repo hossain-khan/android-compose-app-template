@@ -37,7 +37,7 @@ kotlinxSerializationJson = "1.13.0"
 # Kotlin linter with built-in formatter
 # https://github.com/jeremymailen/kotlinter-gradle
 # https://github.com/pinterest/ktlint
-kotlinter = "5.7.0"
+kotlinter = "5.7.1"
 lifecycleRuntimeKtx = "2.11.1"
 metro = "1.6.1"
 androidxWork = "2.12.0"
