@@ -66,7 +66,7 @@ jobs:
       # https://github.com/marocchino/sticky-pull-request-comment
       - name: Post coverage comment
         if: (steps.filter.outputs.src == 'true' || github.event_name == 'push') && github.event_name == 'pull_request'
-        uses: marocchino/sticky-pull-request-comment@v3
+        uses: marocchino/sticky-pull-request-comment@v4.0.0
         with:
           message: |
             ## Code Coverage Report
