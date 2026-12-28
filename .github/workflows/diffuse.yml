@@ -34,11 +34,21 @@ jobs:
               - '**/res/**'
               - '**/assets/**'
 
+      # Find any existing Diffuse comment so both skipped and active runs update it in-place
+      - name: Find existing Diffuse comment
+        uses: peter-evans/find-comment@v4
+        id: find_comment
+        with:
+          issue-number: ${{ github.event.pull_request.number }}
+          body-includes: '📊 APK Size Analysis'
+
       - name: Skip analysis notification
         if: steps.filter.outputs.src != 'true'
         uses: peter-evans/create-or-update-comment@v5
         with:
           issue-number: ${{ github.event.pull_request.number }}
+          comment-id: ${{ steps.find_comment.outputs.comment-id }}
+          edit-mode: replace
           body: |
             ## 📊 APK Size Analysis
 
@@ -94,15 +104,6 @@ jobs:
         with:
           old-file-path: base.apk
           new-file-path: app/build/outputs/apk/release/app-release.apk
-
-      # Post or update comment on PR
-      - name: Find existing Diffuse comment
-        if: steps.filter.outputs.src == 'true'
-        uses: peter-evans/find-comment@v4
-        id: find_comment
-        with:
-          issue-number: ${{ github.event.pull_request.number }}
-          body-includes: '📊 APK Size Analysis'
 
       - name: Create or update PR comment
         if: steps.filter.outputs.src == 'true'
