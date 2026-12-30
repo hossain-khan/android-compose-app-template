@@ -96,6 +96,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -226,6 +227,8 @@ class InboxPresenter(
                         ScreenTab.DRAFTS -> emailRepository.getDraftEmails()
                         ScreenTab.SENT -> emailRepository.getSentEmails()
                     }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 errorMessage = e.message ?: "Unknown error"
             } finally {
@@ -243,6 +246,8 @@ class InboxPresenter(
             val id = pendingDeleteId ?: return@LaunchedEffect
             try {
                 emailRepository.deleteDraft(id)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 retryTrigger++
             } finally {
@@ -256,6 +261,8 @@ class InboxPresenter(
                     scope.launch {
                         try {
                             emailRepository.updateEmailReadStatus(event.emailId, isRead = true)
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (_: Exception) {
                         }
                     }
@@ -316,6 +323,8 @@ class InboxPresenter(
                     scope.launch {
                         try {
                             emailRepository.updateEmailReadStatus(event.emailId, event.isRead)
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (_: Exception) {
                         }
                     }
@@ -325,6 +334,8 @@ class InboxPresenter(
                     scope.launch {
                         try {
                             emailRepository.resetDemoData()
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (_: Exception) {
                         }
                     }
