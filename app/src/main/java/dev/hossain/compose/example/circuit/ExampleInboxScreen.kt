@@ -641,7 +641,7 @@ fun ExpressiveLoadingIndicator(modifier: Modifier = Modifier) {
     )
 
     Column(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier,
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -659,11 +659,15 @@ fun ExpressiveLoadingIndicator(modifier: Modifier = Modifier) {
 fun OfflineBanner(
     isOnline: Boolean,
     modifier: Modifier = Modifier,
+    message: String = "You are currently offline",
 ) {
-    AnimatedVisibility(visible = !isOnline) {
+    AnimatedVisibility(
+        visible = !isOnline,
+        modifier = modifier,
+    ) {
         Surface(
             color = MaterialTheme.colorScheme.errorContainer,
-            modifier = modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -677,7 +681,7 @@ fun OfflineBanner(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "You are currently offline",
+                    text = message,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onErrorContainer,
                 )
@@ -690,15 +694,15 @@ fun OfflineBanner(
 fun SearchAndFilterHeader(
     searchQuery: String,
     onSearchQueryChanged: (String) -> Unit,
-    showUnreadOnly: Boolean,
-    onToggleUnreadFilter: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    placeholder: String = "Search emails...",
+    filters: (@Composable () -> Unit)? = null,
 ) {
-    Column(modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(modifier = modifier) {
         TextField(
             value = searchQuery,
             onValueChange = onSearchQueryChanged,
-            placeholder = { Text("Search emails...") },
+            placeholder = { Text(placeholder) },
             leadingIcon = {
                 Icon(
                     painter = painterResource(id = R.drawable.search_24dp),
@@ -727,13 +731,9 @@ fun SearchAndFilterHeader(
                 ),
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = showUnreadOnly,
-                onClick = { onToggleUnreadFilter(!showUnreadOnly) },
-                label = { Text("Unread only") },
-            )
+        if (filters != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            filters()
         }
     }
 }
@@ -751,8 +751,16 @@ fun InboxListContent(
         SearchAndFilterHeader(
             searchQuery = state.searchQuery,
             onSearchQueryChanged = { state.eventSink(InboxScreen.Event.OnSearchQueryChanged(it)) },
-            showUnreadOnly = state.showUnreadOnly,
-            onToggleUnreadFilter = { state.eventSink(InboxScreen.Event.OnToggleUnreadFilter(it)) },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            filters = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = state.showUnreadOnly,
+                        onClick = { state.eventSink(InboxScreen.Event.OnToggleUnreadFilter(!state.showUnreadOnly)) },
+                        label = { Text("Unread only") },
+                    )
+                }
+            },
         )
 
         PullToRefreshBox(
@@ -767,15 +775,23 @@ fun InboxListContent(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding =
                         if (isWideScreen) {
                             val navBars = WindowInsets.navigationBars.asPaddingValues()
                             PaddingValues(
-                                top = 4.dp,
-                                bottom = navBars.calculateBottomPadding() + 16.dp,
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 9.dp,
+                                bottom = navBars.calculateBottomPadding() + 21.dp,
                             )
                         } else {
-                            PaddingValues(top = 4.dp, bottom = 88.dp)
+                            PaddingValues(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 9.dp,
+                                bottom = 93.dp,
+                            )
                         },
                 ) {
                     items(state.emails) { email ->
@@ -802,7 +818,11 @@ fun DraftsListContent(
             Text("No drafts", style = MaterialTheme.typography.bodyMedium)
         }
     } else {
-        LazyColumn(modifier = modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 5.dp),
+        ) {
             items(state.emails) { draft ->
                 ExpressiveDraftItem(
                     draft = draft,
@@ -824,7 +844,11 @@ fun SentListContent(
             Text("No sent emails", style = MaterialTheme.typography.bodyMedium)
         }
     } else {
-        LazyColumn(modifier = modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 5.dp),
+        ) {
             items(state.emails) { email ->
                 ExpressiveEmailItem(
                     email = email,
@@ -843,10 +867,7 @@ fun ExpressiveEmailItem(
 ) {
     androidx.compose.material3.Card(
         onClick = onClick,
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 5.dp),
+        modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         border =
             BorderStroke(
@@ -972,10 +993,7 @@ fun ExpressiveDraftItem(
 ) {
     androidx.compose.material3.Card(
         onClick = onClick,
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 5.dp),
+        modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         border =
             BorderStroke(
