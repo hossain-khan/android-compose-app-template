@@ -81,6 +81,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 
 // See https://slackhq.github.io/circuit/screen/
@@ -140,9 +141,13 @@ class DetailPresenter(
                 } else if (!loadedEmail.isRead) {
                     try {
                         email = emailRepository.updateEmailReadStatus(screen.emailId, isRead = true)
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (_: Exception) {
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 errorMessage = e.message ?: "Unknown error"
             }

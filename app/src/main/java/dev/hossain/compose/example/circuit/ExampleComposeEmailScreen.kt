@@ -61,6 +61,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import org.json.JSONObject
 import retrofit2.HttpException
@@ -150,6 +151,8 @@ class ComposeEmailPresenter(
                     } else {
                         loadError = "Draft not found"
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     loadError = e.message ?: "Failed to load draft"
                 } finally {
@@ -181,6 +184,8 @@ class ComposeEmailPresenter(
                         null
                     }
                 actionError = parsedError ?: e.message() ?: "Operation failed"
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 actionError = e.message ?: "Operation failed"
             } finally {
