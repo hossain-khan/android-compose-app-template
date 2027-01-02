@@ -1,11 +1,8 @@
 # GitHub Actions Release Setup Guide
 
-This guide walks you through setting up automated release builds and signing for your Android app template.
+Use the [Android Release Build workflow](.github/workflows/android-release.yml) to build and sign APKs and Android App Bundles for your app.
 
-> [!IMPORTANT]  
-> **Note:** For snapshot builds (pushes to `main` and manual `workflow_dispatch` runs), the release workflow falls back to the debug keystore if secrets are not configured. However, publishing a **GitHub Release** requires the production secrets to be configured (the workflow will fail if `KEYSTORE_BASE64` is missing).
-
-
+Pushes to `main` and manual runs produce snapshots. If `KEYSTORE_BASE64` is absent, snapshots use the [debug keystore](keystore/README.md). The workflow requires production signing credentials for published GitHub releases.
 
 ## Prerequisites
 
@@ -17,7 +14,7 @@ This guide walks you through setting up automated release builds and signing for
 
 ### 1.1 Generate the Keystore
 
-Run this command to create a new production keystore:
+Run this command in a secure directory outside the repository to create a production keystore.
 
 ```bash
 keytool -genkey -v \
@@ -92,7 +89,7 @@ If it lists the keystore contents, the encoding is correct.
 
 ### 3.1 Navigate to Repository Settings
 
-1. Go to: `https://github.com/[YOUR-USERNAME]/[YOUR-REPO]/settings/secrets/actions`
+1. Open **Settings → Secrets and variables → Actions** in your GitHub repository.
 2. Click "New repository secret"
 
 ### 3.2 Add Required Secrets
@@ -123,7 +120,7 @@ Add these three secrets (one at a time):
 
 ### 4.1 Test APK Signing Workflow
 
-1. Go to: `https://github.com/[YOUR-USERNAME]/[YOUR-REPO]/actions/workflows/test-keystore-apk-signing.yml`
+1. Open **Actions** and select [Test APK Signing Using Keystore](.github/workflows/test-keystore-apk-signing.yml).
 2. Click "Run workflow"
 3. Select the `main` branch
 4. Click "Run workflow" button
@@ -141,7 +138,7 @@ Add these three secrets (one at a time):
 
 ### 5.1 Trigger Release Workflow Manually
 
-1. Go to: `https://github.com/[YOUR-USERNAME]/[YOUR-REPO]/actions/workflows/android-release.yml`
+1. Open **Actions** and select [Android Release Build](.github/workflows/android-release.yml).
 2. Click "Run workflow"
 3. Select the `main` branch
 4. Click "Run workflow" button
@@ -150,7 +147,7 @@ Add these three secrets (one at a time):
 
 - [ ] Check the workflow run completed successfully
 - [ ] Verify APK was created in the artifacts
-- [ ] Download the APK artifact named "app-apk"
+- [ ] Download the APK and AAB artifacts named "app-apk" and "app-aab"
 - [ ] Verify the APK file name includes the version number
 
 ### 5.3 Install and Test the APK (Optional)
@@ -163,7 +160,7 @@ Add these three secrets (one at a time):
 
 ### 6.1 Create a Test Release
 
-1. Go to: `https://github.com/[YOUR-USERNAME]/[YOUR-REPO]/releases/new`
+1. Open **Releases** in your repository and select **Draft a new release**.
 2. Create a new tag (e.g., `v1.0.0-test`)
 3. Add a release title and description
 4. Click "Publish release"
@@ -238,6 +235,6 @@ If builds fail:
 ## Need Help?
 
 - Review workflow logs in the Actions tab
-- Check `keystore/README.md` for additional documentation
+- Check the [keystore guide](keystore/README.md) for additional documentation
 - Run diagnostic workflows for troubleshooting
 - Ensure all secrets are set correctly with exact names
