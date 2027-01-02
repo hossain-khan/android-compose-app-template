@@ -58,7 +58,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
@@ -269,21 +268,11 @@ fun EmailDetailContent(
 
         is DetailScreen.State.Success -> {
             val email = state.email
-            val gradientTopColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.14f)
-            val surfaceColor = MaterialTheme.colorScheme.surface
             Box(
                 modifier =
                     modifier
                         .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colorStops =
-                                    arrayOf(
-                                        0.0f to gradientTopColor,
-                                        0.3f to surfaceColor,
-                                    ),
-                            ),
-                        ),
+                        .background(MaterialTheme.colorScheme.mailBackground()),
             ) {
                 Scaffold(
                     containerColor = Color.Transparent,
@@ -379,14 +368,6 @@ fun EmailDetailContent(
                                     .offset(y = -FloatingToolbarDefaults.ScreenOffset)
                                     .zIndex(1f),
                             expanded = true,
-                            leadingContent = {
-                                IconButton(onClick = { state.eventSink(DetailScreen.Event.BackClicked) }) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.arrow_back_24dp),
-                                        contentDescription = stringResource(R.string.mail_back),
-                                    )
-                                }
-                            },
                             trailingContent = {
                                 IconButton(onClick = { state.eventSink(DetailScreen.Event.ComposeClicked) }) {
                                     Icon(
@@ -401,7 +382,7 @@ fun EmailDetailContent(
                                     onClick = { state.eventSink(DetailScreen.Event.ReplyClicked) },
                                 ) {
                                     Icon(
-                                        painter = painterResource(id = R.drawable.send_24dp),
+                                        painter = painterResource(id = R.drawable.reply_24dp),
                                         contentDescription = stringResource(R.string.mail_reply),
                                     )
                                 }
