@@ -7,6 +7,14 @@ class ExampleEmailValidatorTest {
     private val validator = ExampleEmailValidator()
 
     @Test
+    fun validatesEveryRecipient() {
+        assertThat(ExampleEmailValidator.validRecipients("alice@example.com, bob+mail@example.org")).isTrue()
+        assertThat(ExampleEmailValidator.validRecipients("alice@example.com, missing@")).isFalse()
+        assertThat(ExampleEmailValidator.validRecipients("alice@example.com,")).isFalse()
+        assertThat(ExampleEmailValidator.validRecipients(" ")).isFalse()
+    }
+
+    @Test
     fun `isValidEmail - returns true when email contains at sign`() {
         assertThat(validator.isValidEmail("user@example.com")).isTrue()
     }

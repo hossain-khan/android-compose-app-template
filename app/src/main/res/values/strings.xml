@@ -63,4 +63,10 @@
     <string name="mail_recipients">To: %1$s</string>
     <string name="no_messages">Your inbox is empty</string>
     <string name="loading_mail">Loading messages</string>
+    <string name="mark_read">Mark read</string>
+    <string name="mark_unread">Mark unread</string>
+    <string name="select_mail">Select message</string>
+    <string name="selected_count">%1$d selected</string>
+    <string name="clear_selection">Clear selection</string>
+    <string name="mark_failed">Could not mark this message as read.</string>
 </resources>

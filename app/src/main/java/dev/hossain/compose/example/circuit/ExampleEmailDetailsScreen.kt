@@ -77,6 +77,7 @@ import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import com.slack.circuit.runtime.screen.Screen
 import com.slack.circuit.serialization.CircuitSerializable
+import dev.hossain.compose.example.LocalShowMessage
 import dev.hossain.compose.example.R
 import dev.hossain.compose.example.data.ExampleEmailValidator
 import dev.hossain.compose.example.data.model.Email
@@ -133,6 +134,7 @@ class DetailPresenter(
 ) : Presenter<DetailScreen.State> {
     @Composable
     override fun present(): DetailScreen.State {
+        val feedback = LocalShowMessage.current
         var email by retain { mutableStateOf<Email?>(null) }
         var errorMessage by retain { mutableStateOf<Int?>(null) }
         var retryTrigger by retain { mutableIntStateOf(0) }
@@ -156,6 +158,7 @@ class DetailPresenter(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
+                        feedback(R.string.mark_failed)
                     }
                 }
             } catch (e: CancellationException) {
@@ -176,19 +179,7 @@ class DetailPresenter(
                 }
 
                 DetailScreen.Event.ReplyClicked -> {
-                    email?.let { message ->
-                        navigator.goTo(
-                            ComposeEmailScreen(
-                                replyTo = if (screen.sent) message.recipients.joinToString(", ") else message.senderEmail,
-                                replySubject =
-                                    if (message.subject.startsWith("Re:", ignoreCase = true)) {
-                                        message.subject
-                                    } else {
-                                        "Re: ${message.subject}"
-                                    },
-                            ),
-                        )
-                    }
+                    email?.let { navigator.goTo(it.replyScreen(screen.sent)) }
                 }
 
                 DetailScreen.Event.Retry -> {
@@ -472,3 +463,9 @@ fun EmailItem(
         }
     }
 }
+
+internal fun Email.replyScreen(sent: Boolean = false) =
+    ComposeEmailScreen(
+        replyTo = if (sent) recipients.joinToString(", ") else senderEmail,
+        replySubject = if (subject.startsWith("Re:", ignoreCase = true)) subject else "Re: $subject",
+    )

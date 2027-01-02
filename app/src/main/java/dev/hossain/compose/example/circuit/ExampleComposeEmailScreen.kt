@@ -141,7 +141,7 @@ class ComposeEmailPresenter(
         var body by rememberSaveable { mutableStateOf("") }
         var isSaving by retain { mutableStateOf(false) }
         var isLoading by rememberSaveable { mutableStateOf(screen.draftId != null) }
-        var loadError by retain { mutableStateOf<Int?>(null) }
+        var loadError by rememberSaveable { mutableStateOf<Int?>(null) }
         var actionError by retain { mutableStateOf<Int?>(null) }
         var original by rememberSaveable { mutableStateOf(listOf(screen.replyTo, screen.replySubject, "")) }
         var pendingAction by retain { mutableStateOf<PendingAction?>(null) }
