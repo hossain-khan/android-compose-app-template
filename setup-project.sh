@@ -225,6 +225,7 @@ if [ "$REMOVE_EXAMPLES" = true ]; then
     rm -f ./app/src/main/res/drawable/delete_24dp.xml
     rm -f ./app/src/main/res/drawable/edit_24dp.xml
     rm -f ./app/src/main/res/drawable/email_24dp.xml
+    rm -f ./app/src/main/res/drawable/reply_24dp.xml
     rm -f ./app/src/main/res/drawable/send_24dp.xml
     echo "Example-only drawables removed"
 

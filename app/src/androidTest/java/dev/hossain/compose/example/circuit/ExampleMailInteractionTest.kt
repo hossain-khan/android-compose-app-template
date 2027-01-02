@@ -32,6 +32,25 @@ class ExampleMailInteractionTest {
     private val email = Email("id", "Meeting", "Notes", "Alice", "alice@example.com", listOf("me@example.com"), "Today", "unread")
 
     @Test
+    fun detailScreenHasOneBackActionAndDistinctReplyAndComposeActions() {
+        val events = mutableListOf<DetailScreen.Event>()
+        compose.setContent {
+            CircuitAppTheme { EmailDetailContent(DetailScreen.State.Success(email, events::add)) }
+        }
+        compose.onNodeWithContentDescription("Reply").performClick()
+        compose.onNodeWithContentDescription("Compose").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.runOnIdle {
+            assertThat(events)
+                .containsExactly(
+                    DetailScreen.Event.ReplyClicked,
+                    DetailScreen.Event.ComposeClicked,
+                    DetailScreen.Event.BackClicked,
+                ).inOrder()
+        }
+    }
+
+    @Test
     fun failedSendPreservesEditableDraftAndAllowsRetry() {
         val events = mutableListOf<ComposeEmailScreen.Event>()
         compose.setContent {

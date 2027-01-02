@@ -56,6 +56,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -85,8 +86,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -598,21 +599,11 @@ fun Inbox(
                             },
                         )
                     } else {
-                        val gradientTopColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.16f)
-                        val surfaceColor = MaterialTheme.colorScheme.surface
                         Box(
                             modifier =
                                 Modifier
                                     .fillMaxSize()
-                                    .background(
-                                        Brush.verticalGradient(
-                                            colorStops =
-                                                arrayOf(
-                                                    0.0f to gradientTopColor,
-                                                    0.35f to surfaceColor,
-                                                ),
-                                        ),
-                                    ),
+                                    .background(MaterialTheme.colorScheme.mailBackground(tintAlpha = 0.16f, fadeEnd = 0.35f)),
                         ) {
                             Scaffold(
                                 containerColor = Color.Transparent,
@@ -925,7 +916,11 @@ fun InboxListContent(
                             gesturesEnabled = selectedIds.isEmpty(),
                             backgroundContent = {
                                 Box(
-                                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.secondaryContainer),
+                                    Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            alpha = if (swipe.dismissDirection == SwipeToDismissBoxValue.Settled) 0f else 1f
+                                        }.background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.large),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
