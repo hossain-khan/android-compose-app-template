@@ -1,5 +1,6 @@
 package dev.hossain.compose.example.circuit
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -10,9 +11,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -52,7 +55,9 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
@@ -63,6 +68,7 @@ import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -81,16 +87,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import com.slack.circuit.codegen.annotations.CircuitInject
-import com.slack.circuit.foundation.CircuitContent
 import com.slack.circuit.overlay.OverlayEffect
 import com.slack.circuit.runtime.CircuitUiEvent
 import com.slack.circuit.runtime.CircuitUiState
@@ -138,6 +149,7 @@ data object InboxScreen : Screen {
             val themeMode: ThemeMode = ThemeMode.SYSTEM,
             val isOnline: Boolean = true,
             val actionFailed: Boolean = false,
+            val allEmails: List<Email> = emails,
             val eventSink: (Event) -> Unit,
         ) : State
 
@@ -170,6 +182,10 @@ data object InboxScreen : Screen {
         data object InfoDismissed : Event
 
         data object Retry : Event
+
+        data class Reply(
+            val email: Email,
+        ) : Event
 
         data object OnNewEmail : Event
 
@@ -225,7 +241,7 @@ class InboxPresenter(
         var lastSelectedTab by retain { mutableStateOf(ScreenTab.INBOX) }
         var lastRetryTrigger by retain { mutableIntStateOf(0) }
         if (selectedTab != lastSelectedTab || retryTrigger != lastRetryTrigger) {
-            if (!isRefreshing) {
+            if (selectedTab != lastSelectedTab || !isRefreshing) {
                 emails = null
             }
             lastSelectedTab = selectedTab
@@ -247,7 +263,11 @@ class InboxPresenter(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                errorMessage = R.string.load_failed
+                if (emails == null) {
+                    errorMessage = R.string.load_failed
+                } else {
+                    actionFailed = true
+                }
             } finally {
                 isRefreshing = false
             }
@@ -255,6 +275,7 @@ class InboxPresenter(
 
         LaunchedEffect(emailRepository) {
             emailRepository.updates.collect {
+                isRefreshing = true
                 retryTrigger++
             }
         }
@@ -308,6 +329,10 @@ class InboxPresenter(
 
                 InboxScreen.Event.Retry -> {
                     retryTrigger++
+                }
+
+                is InboxScreen.Event.Reply -> {
+                    navigator.goTo(event.email.replyScreen())
                 }
 
                 InboxScreen.Event.OnNewEmail -> {
@@ -372,6 +397,7 @@ class InboxPresenter(
             filteredEmails != null -> {
                 InboxScreen.State.Success(
                     emails = filteredEmails,
+                    allEmails = emails.orEmpty(),
                     selectedTab = selectedTab,
                     showAppInfo = showAppInfo,
                     isRefreshing = isRefreshing,
@@ -475,8 +501,6 @@ fun Inbox(
                     }
                 }
 
-                val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
-
                 NavigationSuiteScaffold(
                     modifier = modifier,
                     navigationSuiteItems = {
@@ -516,11 +540,17 @@ fun Inbox(
                     },
                 ) {
                     val windowAdaptiveInfo = currentWindowAdaptiveInfoV2()
-                    val isWideScreen = windowAdaptiveInfo.windowSizeClass.isWidthAtLeastBreakpoint(600)
+                    val isWideScreen = windowAdaptiveInfo.windowSizeClass.isWidthAtLeastBreakpoint(840)
 
                     if (isWideScreen && state.selectedTab == ScreenTab.INBOX) {
                         val navigator = rememberListDetailPaneScaffoldNavigator<String>()
 
+                        var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+
+                        fun closeDetail() {
+                            selectedId = null
+                        }
+                        BackHandler(enabled = selectedId != null) { closeDetail() }
                         ListDetailPaneScaffold(
                             directive = navigator.scaffoldDirective,
                             value = navigator.scaffoldValue,
@@ -530,17 +560,29 @@ fun Inbox(
                                     state = state,
                                     isWideScreen = true,
                                     onEmailClicked = { emailId ->
-                                        coroutineScope.launch {
-                                            navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, emailId)
+                                        if (state.emails.any { it.id == emailId && !it.isRead }) {
+                                            state.eventSink(InboxScreen.Event.OnToggleReadStatus(emailId, true))
                                         }
+                                        selectedId = emailId
                                     },
                                     modifier = Modifier.statusBarsPadding(),
                                 )
                             },
                             detailPane = {
-                                val selectedEmailId = navigator.currentDestination?.contentKey
-                                if (selectedEmailId != null) {
-                                    CircuitContent(DetailScreen(selectedEmailId))
+                                val message = state.allEmails.find { it.id == selectedId }
+                                if (message != null) {
+                                    androidx.compose.runtime.key(message.id) {
+                                        EmailDetailContent(
+                                            DetailScreen.State.Success(message) { action ->
+                                                when (action) {
+                                                    DetailScreen.Event.BackClicked -> closeDetail()
+                                                    DetailScreen.Event.ComposeClicked -> state.eventSink(InboxScreen.Event.OnNewEmail)
+                                                    DetailScreen.Event.ReplyClicked -> state.eventSink(InboxScreen.Event.Reply(message))
+                                                    DetailScreen.Event.Retry -> state.eventSink(InboxScreen.Event.Retry)
+                                                }
+                                            },
+                                        )
+                                    }
                                 } else {
                                     Box(
                                         modifier = Modifier.fillMaxSize(),
@@ -785,23 +827,52 @@ fun InboxListContent(
     modifier: Modifier = Modifier,
     scroll: LazyListState = rememberLazyListState(),
 ) {
+    var selection by remember(state.searchQuery, state.showUnreadOnly) { mutableStateOf(emptySet<String>()) }
+    val selectedIds = remember(selection, state.emails) { selection.intersect(state.emails.map { it.id }.toSet()) }
+    BackHandler(enabled = selectedIds.isNotEmpty()) { selection = emptySet() }
+    val haptics = LocalHapticFeedback.current
+
+    fun toggleSelection(id: String) {
+        selection = if (id in selectedIds) selectedIds - id else selectedIds + id
+    }
+
+    fun markSelection(read: Boolean) {
+        selectedIds.forEach { state.eventSink(InboxScreen.Event.OnToggleReadStatus(it, read)) }
+        selection = emptySet()
+    }
     Column(modifier = modifier.fillMaxSize()) {
         OfflineBanner(isOnline = state.isOnline)
-        SearchAndFilterHeader(
-            searchQuery = state.searchQuery,
-            onSearchQueryChanged = { state.eventSink(InboxScreen.Event.OnSearchQueryChanged(it)) },
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            filters = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = state.showUnreadOnly,
-                        onClick = { state.eventSink(InboxScreen.Event.OnToggleUnreadFilter(!state.showUnreadOnly)) },
-                        label = { Text(stringResource(R.string.mail_unread_only)) },
-                    )
-                }
-            },
-        )
-
+        if (selectedIds.isNotEmpty()) {
+            FlowRow(modifier = Modifier.padding(horizontal = 12.dp)) {
+                Text(stringResource(R.string.selected_count, selectedIds.size), modifier = Modifier.padding(12.dp))
+                TextButton(onClick = { markSelection(true) }) { Text(stringResource(R.string.mark_read)) }
+                TextButton(onClick = { markSelection(false) }) { Text(stringResource(R.string.mark_unread)) }
+                TextButton(onClick = { selection = emptySet() }) { Text(stringResource(R.string.clear_selection)) }
+            }
+        } else {
+            SearchAndFilterHeader(
+                searchQuery = state.searchQuery,
+                onSearchQueryChanged = { state.eventSink(InboxScreen.Event.OnSearchQueryChanged(it)) },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                filters = {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (isWideScreen) {
+                            TextButton(onClick = { state.eventSink(InboxScreen.Event.OnNewEmail) }) {
+                                Text(stringResource(R.string.mail_compose))
+                            }
+                            TextButton(onClick = { state.eventSink(InboxScreen.Event.InfoClicked) }) {
+                                Text(stringResource(R.string.mail_app_info))
+                            }
+                        }
+                        FilterChip(
+                            selected = state.showUnreadOnly,
+                            onClick = { state.eventSink(InboxScreen.Event.OnToggleUnreadFilter(!state.showUnreadOnly)) },
+                            label = { Text(stringResource(R.string.mail_unread_only)) },
+                        )
+                    }
+                },
+            )
+        }
         PullToRefreshBox(
             isRefreshing = state.isRefreshing,
             onRefresh = { state.eventSink(InboxScreen.Event.OnRefresh) },
@@ -841,10 +912,56 @@ fun InboxListContent(
                         },
                 ) {
                     items(state.emails, key = { it.id }) { email ->
-                        ExpressiveEmailItem(
-                            email = email,
-                            onClick = { onEmailClicked(email.id) },
-                        )
+                        val swipe = rememberSwipeToDismissBoxState()
+                        val scope = rememberCoroutineScope()
+                        val label = stringResource(if (email.isRead) R.string.mark_unread else R.string.mark_read)
+
+                        fun toggleRead() {
+                            state.eventSink(InboxScreen.Event.OnToggleReadStatus(email.id, !email.isRead))
+                        }
+                        SwipeToDismissBox(
+                            state = swipe,
+                            modifier = Modifier.animateItem(),
+                            gesturesEnabled = selectedIds.isEmpty(),
+                            backgroundContent = {
+                                Box(
+                                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.secondaryContainer),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        label,
+                                        modifier = Modifier.clearAndSetSemantics {},
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    )
+                                }
+                            },
+                            onDismiss = {
+                                toggleRead()
+                                scope.launch { swipe.reset() }
+                            },
+                        ) {
+                            ExpressiveEmailItem(
+                                email = email,
+                                onClick = {
+                                    if (selectedIds.isEmpty()) onEmailClicked(email.id) else toggleSelection(email.id)
+                                },
+                                onLongClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    toggleSelection(email.id)
+                                },
+                                modifier =
+                                    Modifier.semantics {
+                                        selected = email.id in selectedIds
+                                        customActions =
+                                            listOf(
+                                                CustomAccessibilityAction(label) {
+                                                    toggleRead()
+                                                    true
+                                                },
+                                            )
+                                    },
+                            )
+                        }
                     }
                 }
             }
@@ -914,11 +1031,16 @@ fun ExpressiveEmailItem(
     email: Email,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val status = stringResource(if (email.isRead) R.string.read else R.string.unread)
     androidx.compose.material3.Card(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth().semantics { stateDescription = status },
+        modifier =
+            modifier.fillMaxWidth().semantics { stateDescription = status }.combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+                onLongClickLabel = stringResource(R.string.select_mail),
+            ),
         shape = MaterialTheme.shapes.large,
         border =
             BorderStroke(
