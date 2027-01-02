@@ -21,6 +21,28 @@ class DetailPresenterTest {
     private val emailValidator = ExampleEmailValidator()
 
     @Test
+    fun sentMessageOpensAndRepliesToRecipients() =
+        runTest {
+            val message = testEmail(id = "sent", recipients = listOf("reader@example.com"), subject = "Re: Meeting")
+            val presenter =
+                DetailPresenter(
+                    fakeNavigator,
+                    DetailScreen("sent", sent = true),
+                    FakeEmailRepository(sentEmails = listOf(message)),
+                    emailValidator,
+                )
+            presenter.test {
+                assertThat(awaitItem()).isEqualTo(DetailScreen.State.Loading)
+                val success = awaitItem() as DetailScreen.State.Success
+                assertThat(success.email).isEqualTo(message)
+                success.eventSink(DetailScreen.Event.ReplyClicked)
+            }
+            assertThat(fakeNavigator.awaitNextScreen()).isEqualTo(
+                ComposeEmailScreen(replyTo = "reader@example.com", replySubject = "Re: Meeting"),
+            )
+        }
+
+    @Test
     fun `present - emits Loading then Success when email is found`() =
         runTest {
             val email = testEmail(id = "email-1", subject = "Hello World", isRead = true)
@@ -37,7 +59,11 @@ class DetailPresenterTest {
 
                 val successState = awaitItem() as DetailScreen.State.Success
                 assertThat(successState.email).isEqualTo(email)
+                successState.eventSink(DetailScreen.Event.ReplyClicked)
             }
+            assertThat(fakeNavigator.awaitNextScreen()).isEqualTo(
+                ComposeEmailScreen(replyTo = email.senderEmail, replySubject = "Re: Hello World"),
+            )
         }
 
     @Test

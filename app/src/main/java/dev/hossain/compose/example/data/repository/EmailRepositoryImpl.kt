@@ -110,10 +110,12 @@ internal class EmailRepositoryImpl(
         to: String,
         subject: String,
         body: String,
+        draftId: String?,
     ): Email {
         val recipients = to.split(",").map { it.trim() }.filter { it.isNotEmpty() }
         val request =
             CreateDraftRequest(
+                id = draftId,
                 subject = subject,
                 body = body,
                 sender = "Me",

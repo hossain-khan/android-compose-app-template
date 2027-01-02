@@ -54,6 +54,7 @@ class FakeEmailRepository(
         to: String,
         subject: String,
         body: String,
+        draftId: String?,
     ): Email = testEmail(id = "draft-1", subject = subject, body = body, status = "draft")
 
     override suspend fun deleteDraft(draftId: String): Boolean = true

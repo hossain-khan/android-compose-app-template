@@ -1,5 +1,6 @@
 package dev.hossain.compose.example.circuit
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
@@ -27,6 +29,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -35,6 +38,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.retain.retain
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +47,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -54,8 +59,9 @@ import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import com.slack.circuit.runtime.screen.Screen
 import com.slack.circuit.serialization.CircuitSerializable
+import dev.hossain.compose.example.LocalShowMessage
 import dev.hossain.compose.example.R
-import dev.hossain.compose.example.data.model.Email
+import dev.hossain.compose.example.data.ExampleEmailValidator
 import dev.hossain.compose.example.data.repository.EmailRepository
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
@@ -63,14 +69,14 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
-import org.json.JSONObject
-import retrofit2.HttpException
 
 /** Screen for composing a new email or editing an existing draft. */
 @Serializable
 @CircuitSerializable(AppScope::class)
 data class ComposeEmailScreen(
     val draftId: String? = null,
+    val replyTo: String = "",
+    val replySubject: String = "",
 ) : Screen {
     // See https://slackhq.github.io/circuit/states-and-events/
     @Stable
@@ -83,6 +89,7 @@ data class ComposeEmailScreen(
             val body: String,
             val isSaving: Boolean,
             val errorMessage: String? = null,
+            val hasChanges: Boolean = false,
             val eventSink: (Event) -> Unit,
         ) : State
 
@@ -125,19 +132,20 @@ class ComposeEmailPresenter(
 ) : Presenter<ComposeEmailScreen.State> {
     @Composable
     override fun present(): ComposeEmailScreen.State {
-        var to by retain { mutableStateOf("") }
-        var subject by retain { mutableStateOf("") }
-        var body by retain { mutableStateOf("") }
+        val feedback = LocalShowMessage.current
+        var to by rememberSaveable { mutableStateOf(screen.replyTo) }
+        var subject by rememberSaveable { mutableStateOf(screen.replySubject) }
+        var body by rememberSaveable { mutableStateOf("") }
         var isSaving by retain { mutableStateOf(false) }
-        var isLoading by retain { mutableStateOf(screen.draftId != null) }
+        var isLoading by rememberSaveable { mutableStateOf(screen.draftId != null) }
         var loadError by retain { mutableStateOf<String?>(null) }
         var actionError by retain { mutableStateOf<String?>(null) }
-        var loadedDraft by retain { mutableStateOf<Email?>(null) }
+        var original by rememberSaveable { mutableStateOf(listOf(screen.replyTo, screen.replySubject, "")) }
         var pendingAction by retain { mutableStateOf<PendingAction?>(null) }
 
         // Load the draft if editing an existing one
         LaunchedEffect(screen.draftId) {
-            if (screen.draftId != null && loadedDraft == null) {
+            if (screen.draftId != null && isLoading) {
                 isLoading = true
                 loadError = null
                 try {
@@ -147,7 +155,7 @@ class ComposeEmailPresenter(
                         to = draft.recipients.joinToString(", ")
                         subject = draft.subject
                         body = draft.body
-                        loadedDraft = draft
+                        original = listOf(to, subject, body)
                     } else {
                         loadError = "Draft not found"
                     }
@@ -166,35 +174,23 @@ class ComposeEmailPresenter(
             val action = pendingAction ?: return@LaunchedEffect
             try {
                 when (action) {
-                    PendingAction.SAVE_DRAFT -> emailRepository.saveDraft(to, subject, body)
+                    PendingAction.SAVE_DRAFT -> emailRepository.saveDraft(to, subject, body, screen.draftId)
                     PendingAction.SEND -> emailRepository.sendEmail(to, subject, body, screen.draftId)
                 }
+                feedback(if (action == PendingAction.SEND) R.string.sent_success else R.string.saved)
                 navigator.pop()
-            } catch (e: HttpException) {
-                val errorBody = e.response()?.errorBody()?.string()
-                val parsedError =
-                    try {
-                        if (!errorBody.isNullOrBlank()) {
-                            val json = JSONObject(errorBody)
-                            if (json.has("error")) json.getString("error") else null
-                        } else {
-                            null
-                        }
-                    } catch (jsonEx: Exception) {
-                        null
-                    }
-                actionError = parsedError ?: e.message() ?: "Operation failed"
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                actionError = e.message ?: "Operation failed"
+                actionError = if (action == PendingAction.SEND) "Send failed" else "Save failed"
             } finally {
                 isSaving = false
                 pendingAction = null
             }
         }
 
-        val eventSink: (ComposeEmailScreen.Event) -> Unit = { event ->
+        val eventSink: (ComposeEmailScreen.Event) -> Unit = eventSink@{ event ->
+            if (isSaving) return@eventSink
             when (event) {
                 is ComposeEmailScreen.Event.OnToChanged -> {
                     to = event.to
@@ -221,6 +217,7 @@ class ComposeEmailPresenter(
                 }
 
                 ComposeEmailScreen.Event.OnSend -> {
+                    if (!ExampleEmailValidator.validRecipients(to)) return@eventSink
                     isSaving = true
                     pendingAction = PendingAction.SEND
                 }
@@ -246,6 +243,7 @@ class ComposeEmailPresenter(
                     body = body,
                     isSaving = isSaving,
                     errorMessage = actionError,
+                    hasChanges = original != listOf(to, subject, body),
                     eventSink = eventSink,
                 )
             }
@@ -292,7 +290,7 @@ fun ComposeEmailContent(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = state.message,
+                        text = stringResource(if (state.message == "Draft not found") R.string.draft_missing else R.string.load_failed),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(16.dp),
@@ -305,6 +303,28 @@ fun ComposeEmailContent(
         }
 
         is ComposeEmailScreen.State.Success -> {
+            val validRecipients = ExampleEmailValidator.validRecipients(state.to)
+            var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+
+            fun goBack() {
+                if (state.isSaving) return
+                if (state.hasChanges) confirmDiscard = true else state.eventSink(ComposeEmailScreen.Event.OnBack)
+            }
+            BackHandler(enabled = state.hasChanges || state.isSaving) { goBack() }
+            if (confirmDiscard) {
+                AlertDialog(
+                    onDismissRequest = { confirmDiscard = false },
+                    title = { Text(stringResource(R.string.discard_changes)) },
+                    confirmButton = {
+                        TextButton(onClick = { state.eventSink(ComposeEmailScreen.Event.OnBack) }) {
+                            Text(stringResource(R.string.discard))
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { confirmDiscard = false }) { Text(stringResource(R.string.keep_editing)) }
+                    },
+                )
+            }
             val gradientTopColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.14f)
             val surfaceColor = MaterialTheme.colorScheme.surface
             Box(
@@ -331,7 +351,7 @@ fun ComposeEmailContent(
                                     containerColor = Color.Transparent,
                                 ),
                             navigationIcon = {
-                                IconButton(onClick = { state.eventSink(ComposeEmailScreen.Event.OnBack) }) {
+                                IconButton(onClick = ::goBack, enabled = !state.isSaving) {
                                     Icon(
                                         painter = painterResource(id = R.drawable.arrow_back_24dp),
                                         contentDescription = "Back",
@@ -360,6 +380,10 @@ fun ComposeEmailContent(
                         ) {
                             OutlinedTextField(
                                 value = state.to,
+                                isError = state.to.isNotBlank() && !validRecipients,
+                                supportingText = {
+                                    if (!validRecipients) Text(stringResource(R.string.recipient_hint))
+                                },
                                 onValueChange = { state.eventSink(ComposeEmailScreen.Event.OnToChanged(it)) },
                                 label = { Text("To") },
                                 leadingIcon = {
@@ -426,7 +450,10 @@ fun ComposeEmailContent(
                             Spacer(modifier = Modifier.height(16.dp))
                             if (state.errorMessage != null) {
                                 Text(
-                                    text = state.errorMessage,
+                                    text =
+                                        stringResource(
+                                            if (state.errorMessage == "Send failed") R.string.send_failed else R.string.save_failed,
+                                        ),
                                     color = MaterialTheme.colorScheme.error,
                                     style = MaterialTheme.typography.bodyMedium,
                                     modifier = Modifier.padding(bottom = 16.dp),
@@ -444,7 +471,7 @@ fun ComposeEmailContent(
                                 Button(
                                     onClick = { state.eventSink(ComposeEmailScreen.Event.OnSend) },
                                     modifier = Modifier.weight(1f),
-                                    enabled = !state.isSaving,
+                                    enabled = validRecipients && !state.isSaving,
                                 ) {
                                     Text("Send")
                                 }

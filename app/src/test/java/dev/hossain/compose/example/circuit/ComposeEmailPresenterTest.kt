@@ -171,7 +171,9 @@ class ComposeEmailPresenterTest {
 
             presenter.test {
                 val initial = awaitItem() as ComposeEmailScreen.State.Success
-                initial.eventSink(ComposeEmailScreen.Event.OnSend)
+                initial.eventSink(ComposeEmailScreen.Event.OnToChanged("friend@example.com"))
+                val addressed = awaitItem() as ComposeEmailScreen.State.Success
+                addressed.eventSink(ComposeEmailScreen.Event.OnSend)
                 val saving = awaitItem() as ComposeEmailScreen.State.Success
                 assertThat(saving.isSaving).isTrue()
                 cancelAndIgnoreRemainingEvents()
@@ -194,7 +196,9 @@ class ComposeEmailPresenterTest {
 
             presenter.test {
                 val initial = awaitItem() as ComposeEmailScreen.State.Success
-                initial.eventSink(ComposeEmailScreen.Event.OnSend)
+                initial.eventSink(ComposeEmailScreen.Event.OnToChanged("friend@example.com"))
+                val addressed = awaitItem() as ComposeEmailScreen.State.Success
+                addressed.eventSink(ComposeEmailScreen.Event.OnSend)
                 awaitItem() // isSaving = true
                 val failed = awaitItem() as ComposeEmailScreen.State.Success
                 assertThat(failed.isSaving).isFalse()
@@ -225,6 +229,7 @@ private class FailingSendEmailRepository : EmailRepository {
         to: String,
         subject: String,
         body: String,
+        draftId: String?,
     ): Email = throw IllegalStateException("Save failed")
 
     override suspend fun deleteDraft(draftId: String): Boolean = false

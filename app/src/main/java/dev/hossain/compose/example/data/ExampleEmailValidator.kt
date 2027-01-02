@@ -22,5 +22,11 @@ import dev.zacsweers.metro.SingleIn
 @SingleIn(AppScope::class)
 @Inject
 class ExampleEmailValidator {
-    fun isValidEmail(email: String): Boolean = email.contains("@")
+    fun isValidEmail(email: String): Boolean = address.matches(email)
+
+    companion object {
+        private val address = Regex("""[^\s@,]+@[^\s@,]+\.[^\s@,]+""")
+
+        fun validRecipients(to: String): Boolean = to.split(',').all { address.matches(it.trim()) }
+    }
 }

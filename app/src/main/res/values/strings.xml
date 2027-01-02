@@ -1,3 +1,23 @@
 <resources>
     <string name="app_name">Compose App</string>
+    <string name="discard_changes">Discard unsaved changes?</string>
+    <string name="discard">Discard</string>
+    <string name="keep_editing">Keep editing</string>
+    <string name="recipient_hint">Enter an email address. Separate multiple addresses with commas.</string>
+    <string name="reset_title">Reset all demo emails?</string>
+    <string name="reset_body">This replaces all messages and drafts with the original samples.</string>
+    <string name="reset">Reset</string>
+    <string name="cancel">Cancel</string>
+    <string name="undo">Undo</string>
+    <string name="deleted">Draft removed</string>
+    <string name="failed">Could not complete the action. Please try again.</string>
+    <string name="read">Read</string>
+    <string name="unread">Unread</string>
+    <string name="saved">Draft saved</string>
+    <string name="sent_success">Message sent</string>
+    <string name="load_failed">Could not load messages. Check your connection and try again.</string>
+    <string name="save_failed">Could not save the draft. Your edits are still here. Try again.</string>
+    <string name="send_failed">Could not send the message. Check the recipients and try again.</string>
+    <string name="draft_missing">Draft not found</string>
+    <string name="email_missing">Email not found</string>
 </resources>

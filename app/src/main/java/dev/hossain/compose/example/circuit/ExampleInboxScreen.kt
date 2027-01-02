@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -44,6 +45,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -64,8 +69,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.retain.retain
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,6 +80,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import com.slack.circuit.codegen.annotations.CircuitInject
@@ -123,6 +133,7 @@ data object InboxScreen : Screen {
             val showUnreadOnly: Boolean = false,
             val themeMode: ThemeMode = ThemeMode.SYSTEM,
             val isOnline: Boolean = true,
+            val actionFailed: Boolean = false,
             val eventSink: (Event) -> Unit,
         ) : State
 
@@ -178,6 +189,8 @@ data object InboxScreen : Screen {
         ) : Event
 
         data object OnResetDemoData : Event
+
+        data object FailureShown : Event
     }
 }
 
@@ -192,13 +205,13 @@ class InboxPresenter(
     @Composable
     override fun present(): InboxScreen.State {
         var emails by retain { mutableStateOf<List<Email>?>(null) }
-        var selectedTab by retain { mutableStateOf(ScreenTab.INBOX) }
+        var selectedTab by rememberSaveable { mutableStateOf(ScreenTab.INBOX) }
         var errorMessage by retain { mutableStateOf<String?>(null) }
         var showAppInfo by retain { mutableStateOf(false) }
         var isRefreshing by retain { mutableStateOf(false) }
-        var searchQuery by retain { mutableStateOf("") }
+        var searchQuery by rememberSaveable { mutableStateOf("") }
         var retryTrigger by retain { mutableIntStateOf(0) }
-        var pendingDeleteId by retain { mutableStateOf<String?>(null) }
+        var actionFailed by retain { mutableStateOf(false) }
 
         val isOnline by networkMonitor.isOnline.collectAsState(initial = true)
         val showUnreadOnly by userPreferencesRepository.showUnreadOnly.collectAsState(initial = false)
@@ -242,31 +255,22 @@ class InboxPresenter(
             }
         }
 
-        LaunchedEffect(pendingDeleteId) {
-            val id = pendingDeleteId ?: return@LaunchedEffect
-            try {
-                emailRepository.deleteDraft(id)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                retryTrigger++
-            } finally {
-                pendingDeleteId = null
+        fun runAction(action: suspend () -> Boolean) {
+            scope.launch {
+                try {
+                    if (!action()) actionFailed = true
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    actionFailed = true
+                }
             }
         }
 
         val eventSink: (InboxScreen.Event) -> Unit = { event ->
             when (event) {
                 is InboxScreen.Event.EmailClicked -> {
-                    scope.launch {
-                        try {
-                            emailRepository.updateEmailReadStatus(event.emailId, isRead = true)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                        }
-                    }
-                    navigator.goTo(DetailScreen(event.emailId))
+                    navigator.goTo(DetailScreen(event.emailId, sent = selectedTab == ScreenTab.SENT))
                 }
 
                 is InboxScreen.Event.DraftClicked -> {
@@ -274,8 +278,16 @@ class InboxPresenter(
                 }
 
                 is InboxScreen.Event.DeleteDraft -> {
-                    emails = emails?.filter { it.id != event.draftId }
-                    pendingDeleteId = event.draftId
+                    if (selectedTab == ScreenTab.DRAFTS) emails = emails?.filter { it.id != event.draftId }
+                    runAction {
+                        var deleted = false
+                        try {
+                            deleted = emailRepository.deleteDraft(event.draftId)
+                            deleted
+                        } finally {
+                            if (!deleted) retryTrigger++
+                        }
+                    }
                 }
 
                 is InboxScreen.Event.TabSelected -> {
@@ -320,25 +332,18 @@ class InboxPresenter(
                 }
 
                 is InboxScreen.Event.OnToggleReadStatus -> {
-                    scope.launch {
-                        try {
-                            emailRepository.updateEmailReadStatus(event.emailId, event.isRead)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                        }
+                    runAction {
+                        emailRepository.updateEmailReadStatus(event.emailId, event.isRead)
+                        true
                     }
                 }
 
                 InboxScreen.Event.OnResetDemoData -> {
-                    scope.launch {
-                        try {
-                            emailRepository.resetDemoData()
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                        }
-                    }
+                    runAction { emailRepository.resetDemoData() }
+                }
+
+                InboxScreen.Event.FailureShown -> {
+                    actionFailed = false
                 }
             }
         }
@@ -346,12 +351,12 @@ class InboxPresenter(
         val filteredEmails =
             emails?.filter { email ->
                 val matchesSearch =
-                    searchQuery.isBlank() ||
+                    selectedTab != ScreenTab.INBOX || searchQuery.isBlank() ||
                         email.subject.contains(searchQuery, ignoreCase = true) ||
                         email.sender.contains(searchQuery, ignoreCase = true) ||
                         email.body.contains(searchQuery, ignoreCase = true)
                 val matchesUnread =
-                    !showUnreadOnly || email.status.equals("unread", ignoreCase = true)
+                    selectedTab != ScreenTab.INBOX || !showUnreadOnly || !email.isRead
                 matchesSearch && matchesUnread
             }
 
@@ -370,6 +375,7 @@ class InboxPresenter(
                     showUnreadOnly = showUnreadOnly,
                     themeMode = themeMode,
                     isOnline = isOnline,
+                    actionFailed = actionFailed,
                     eventSink = eventSink,
                 )
             }
@@ -394,238 +400,259 @@ fun Inbox(
     state: InboxScreen.State,
     modifier: Modifier = Modifier,
 ) {
-    when (state) {
-        is InboxScreen.State.Loading -> {
-            Box(
-                modifier =
-                    modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background),
-                contentAlignment = Alignment.Center,
-            ) {
-                ExpressiveLoadingIndicator()
-            }
-        }
-
-        is InboxScreen.State.Error -> {
-            Box(
-                modifier =
-                    modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
+    val messages = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val removed = stringResource(R.string.deleted)
+    val undo = stringResource(R.string.undo)
+    val failed = stringResource(R.string.failed)
+    var hidden by remember { mutableStateOf(emptySet<String>()) }
+    Box(Modifier.fillMaxSize()) {
+        when (state) {
+            is InboxScreen.State.Loading -> {
+                Box(
+                    modifier =
+                        modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = state.message,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(16.dp),
-                    )
-                    Button(onClick = { state.eventSink(InboxScreen.Event.Retry) }) {
-                        Text("Retry")
+                    ExpressiveLoadingIndicator()
+                }
+            }
+
+            is InboxScreen.State.Error -> {
+                Box(
+                    modifier =
+                        modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.load_failed),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                        Button(onClick = { state.eventSink(InboxScreen.Event.Retry) }) {
+                            Text("Retry")
+                        }
                     }
                 }
             }
-        }
 
-        is InboxScreen.State.Success -> {
-            if (state.showAppInfo) {
-                OverlayEffect {
-                    show(
-                        AppInfoOverlay(
-                            currentThemeMode = state.themeMode,
-                            onThemeModeSelected = { themeMode ->
-                                state.eventSink(InboxScreen.Event.OnSetThemeMode(themeMode))
-                            },
-                            onResetDemoData = {
-                                state.eventSink(InboxScreen.Event.OnResetDemoData)
-                            },
-                        ),
-                    )
-                    state.eventSink(InboxScreen.Event.InfoDismissed)
+            is InboxScreen.State.Success -> {
+                LaunchedEffect(state.actionFailed) {
+                    if (state.actionFailed) {
+                        scope.launch { messages.showSnackbar(failed) }
+                        state.eventSink(InboxScreen.Event.FailureShown)
+                    }
                 }
-            }
-
-            val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
-
-            NavigationSuiteScaffold(
-                modifier = modifier,
-                navigationSuiteItems = {
-                    item(
-                        selected = state.selectedTab == ScreenTab.INBOX,
-                        onClick = { state.eventSink(InboxScreen.Event.TabSelected(ScreenTab.INBOX)) },
-                        icon = {
-                            Icon(
-                                painter = painterResource(id = R.drawable.email_24dp),
-                                contentDescription = "Inbox",
-                            )
-                        },
-                        label = { Text("Inbox") },
-                    )
-                    item(
-                        selected = state.selectedTab == ScreenTab.DRAFTS,
-                        onClick = { state.eventSink(InboxScreen.Event.TabSelected(ScreenTab.DRAFTS)) },
-                        icon = {
-                            Icon(
-                                painter = painterResource(id = R.drawable.edit_24dp),
-                                contentDescription = "Drafts",
-                            )
-                        },
-                        label = { Text("Drafts") },
-                    )
-                    item(
-                        selected = state.selectedTab == ScreenTab.SENT,
-                        onClick = { state.eventSink(InboxScreen.Event.TabSelected(ScreenTab.SENT)) },
-                        icon = {
-                            Icon(
-                                painter = painterResource(id = R.drawable.send_24dp),
-                                contentDescription = "Sent",
-                            )
-                        },
-                        label = { Text("Sent") },
-                    )
-                },
-            ) {
-                val windowAdaptiveInfo = currentWindowAdaptiveInfoV2()
-                val isWideScreen = windowAdaptiveInfo.windowSizeClass.isWidthAtLeastBreakpoint(600)
-
-                if (isWideScreen && state.selectedTab == ScreenTab.INBOX) {
-                    val navigator = rememberListDetailPaneScaffoldNavigator<String>()
-
-                    ListDetailPaneScaffold(
-                        directive = navigator.scaffoldDirective,
-                        value = navigator.scaffoldValue,
-                        listPane = {
-                            InboxListContent(
-                                state = state,
-                                isWideScreen = true,
-                                onEmailClicked = { emailId ->
-                                    coroutineScope.launch {
-                                        navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, emailId)
-                                    }
+                if (state.showAppInfo) {
+                    OverlayEffect {
+                        show(
+                            AppInfoOverlay(
+                                currentThemeMode = state.themeMode,
+                                onThemeModeSelected = { themeMode ->
+                                    state.eventSink(InboxScreen.Event.OnSetThemeMode(themeMode))
                                 },
-                                modifier = Modifier.statusBarsPadding(),
-                            )
-                        },
-                        detailPane = {
-                            val selectedEmailId = navigator.currentDestination?.contentKey
-                            if (selectedEmailId != null) {
-                                CircuitContent(DetailScreen(selectedEmailId))
-                            } else {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = "Select an email to read",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        },
-                    )
-                } else {
-                    val gradientTopColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.16f)
-                    val surfaceColor = MaterialTheme.colorScheme.surface
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        colorStops =
-                                            arrayOf(
-                                                0.0f to gradientTopColor,
-                                                0.35f to surfaceColor,
-                                            ),
-                                    ),
-                                ),
-                    ) {
-                        Scaffold(
-                            containerColor = Color.Transparent,
-                            topBar = {
-                                CenterAlignedTopAppBar(
-                                    title = {
-                                        Text(
-                                            text =
-                                                when (state.selectedTab) {
-                                                    ScreenTab.INBOX -> "Inbox"
-                                                    ScreenTab.DRAFTS -> "Drafts"
-                                                    ScreenTab.SENT -> "Sent"
-                                                },
-                                            style = MaterialTheme.typography.titleLarge,
-                                        )
-                                    },
-                                    colors =
-                                        TopAppBarDefaults.topAppBarColors(
-                                            containerColor = Color.Transparent,
-                                            scrolledContainerColor =
-                                                MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.9f),
-                                        ),
-                                    actions = {
-                                        if (state.selectedTab == ScreenTab.INBOX) {
-                                            IconButton(
-                                                onClick = { state.eventSink(InboxScreen.Event.InfoClicked) },
-                                            ) {
-                                                Icon(
-                                                    painter = painterResource(id = R.drawable.baseline_info_24),
-                                                    contentDescription = "App Info",
-                                                )
-                                            }
-                                        }
-                                    },
+                                onResetDemoData = {
+                                    state.eventSink(InboxScreen.Event.OnResetDemoData)
+                                },
+                            ),
+                        )
+                        state.eventSink(InboxScreen.Event.InfoDismissed)
+                    }
+                }
+
+                val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
+
+                NavigationSuiteScaffold(
+                    modifier = modifier,
+                    navigationSuiteItems = {
+                        item(
+                            selected = state.selectedTab == ScreenTab.INBOX,
+                            onClick = { state.eventSink(InboxScreen.Event.TabSelected(ScreenTab.INBOX)) },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.email_24dp),
+                                    contentDescription = "Inbox",
                                 )
                             },
-                            floatingActionButton = {
-                                if (state.selectedTab != ScreenTab.SENT) {
-                                    FloatingActionButton(
-                                        onClick = { state.eventSink(InboxScreen.Event.OnNewEmail) },
-                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            label = { Text("Inbox") },
+                        )
+                        item(
+                            selected = state.selectedTab == ScreenTab.DRAFTS,
+                            onClick = { state.eventSink(InboxScreen.Event.TabSelected(ScreenTab.DRAFTS)) },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.edit_24dp),
+                                    contentDescription = "Drafts",
+                                )
+                            },
+                            label = { Text("Drafts") },
+                        )
+                        item(
+                            selected = state.selectedTab == ScreenTab.SENT,
+                            onClick = { state.eventSink(InboxScreen.Event.TabSelected(ScreenTab.SENT)) },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.send_24dp),
+                                    contentDescription = "Sent",
+                                )
+                            },
+                            label = { Text("Sent") },
+                        )
+                    },
+                ) {
+                    val windowAdaptiveInfo = currentWindowAdaptiveInfoV2()
+                    val isWideScreen = windowAdaptiveInfo.windowSizeClass.isWidthAtLeastBreakpoint(600)
+
+                    if (isWideScreen && state.selectedTab == ScreenTab.INBOX) {
+                        val navigator = rememberListDetailPaneScaffoldNavigator<String>()
+
+                        ListDetailPaneScaffold(
+                            directive = navigator.scaffoldDirective,
+                            value = navigator.scaffoldValue,
+                            listPane = {
+                                InboxListContent(
+                                    state = state,
+                                    isWideScreen = true,
+                                    onEmailClicked = { emailId ->
+                                        coroutineScope.launch {
+                                            navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, emailId)
+                                        }
+                                    },
+                                    modifier = Modifier.statusBarsPadding(),
+                                )
+                            },
+                            detailPane = {
+                                val selectedEmailId = navigator.currentDestination?.contentKey
+                                if (selectedEmailId != null) {
+                                    CircuitContent(DetailScreen(selectedEmailId))
+                                } else {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center,
                                     ) {
-                                        Icon(
-                                            painter = painterResource(id = R.drawable.add_24dp),
-                                            contentDescription = "New Email",
-                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        Text(
+                                            text = "Select an email to read",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
                                 }
                             },
-                        ) { innerPadding ->
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .padding(innerPadding)
-                                        .consumeWindowInsets(innerPadding),
-                            ) {
-                                when (state.selectedTab) {
-                                    ScreenTab.INBOX -> {
-                                        InboxListContent(
-                                            state = state,
-                                            isWideScreen = false,
-                                            onEmailClicked = { emailId ->
-                                                state.eventSink(InboxScreen.Event.EmailClicked(emailId))
-                                            },
-                                        )
+                        )
+                    } else {
+                        val gradientTopColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.16f)
+                        val surfaceColor = MaterialTheme.colorScheme.surface
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colorStops =
+                                                arrayOf(
+                                                    0.0f to gradientTopColor,
+                                                    0.35f to surfaceColor,
+                                                ),
+                                        ),
+                                    ),
+                        ) {
+                            Scaffold(
+                                containerColor = Color.Transparent,
+                                topBar = {
+                                    CenterAlignedTopAppBar(
+                                        title = {
+                                            Text(
+                                                text =
+                                                    when (state.selectedTab) {
+                                                        ScreenTab.INBOX -> "Inbox"
+                                                        ScreenTab.DRAFTS -> "Drafts"
+                                                        ScreenTab.SENT -> "Sent"
+                                                    },
+                                                style = MaterialTheme.typography.titleLarge,
+                                            )
+                                        },
+                                        colors =
+                                            TopAppBarDefaults.topAppBarColors(
+                                                containerColor = Color.Transparent,
+                                                scrolledContainerColor =
+                                                    MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.9f),
+                                            ),
+                                        actions = {
+                                            if (state.selectedTab == ScreenTab.INBOX) {
+                                                IconButton(
+                                                    onClick = { state.eventSink(InboxScreen.Event.InfoClicked) },
+                                                ) {
+                                                    Icon(
+                                                        painter = painterResource(id = R.drawable.baseline_info_24),
+                                                        contentDescription = "App Info",
+                                                    )
+                                                }
+                                            }
+                                        },
+                                    )
+                                },
+                                floatingActionButton = {
+                                    if (state.selectedTab != ScreenTab.SENT) {
+                                        FloatingActionButton(
+                                            onClick = { state.eventSink(InboxScreen.Event.OnNewEmail) },
+                                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        ) {
+                                            Icon(
+                                                painter = painterResource(id = R.drawable.add_24dp),
+                                                contentDescription = "New Email",
+                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            )
+                                        }
                                     }
+                                },
+                            ) { innerPadding ->
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .padding(innerPadding)
+                                            .consumeWindowInsets(innerPadding),
+                                ) {
+                                    when (state.selectedTab) {
+                                        ScreenTab.INBOX -> {
+                                            InboxListContent(
+                                                state = state,
+                                                isWideScreen = false,
+                                                onEmailClicked = { emailId ->
+                                                    state.eventSink(InboxScreen.Event.EmailClicked(emailId))
+                                                },
+                                            )
+                                        }
 
-                                    ScreenTab.DRAFTS -> {
-                                        DraftsListContent(
-                                            state = state,
-                                            onDraftClicked = { draftId ->
-                                                state.eventSink(InboxScreen.Event.DraftClicked(draftId))
-                                            },
-                                            onDelete = { draftId ->
-                                                state.eventSink(InboxScreen.Event.DeleteDraft(draftId))
-                                            },
-                                        )
-                                    }
+                                        ScreenTab.DRAFTS -> {
+                                            DraftsListContent(
+                                                state = state.copy(emails = state.emails.filterNot { it.id in hidden }),
+                                                onDraftClicked = { draftId ->
+                                                    state.eventSink(InboxScreen.Event.DraftClicked(draftId))
+                                                },
+                                                onDelete = { draftId ->
+                                                    hidden = hidden + draftId
+                                                    scope.launch {
+                                                        val result = messages.showSnackbar(removed, undo, duration = SnackbarDuration.Short)
+                                                        if (result == SnackbarResult.Dismissed) {
+                                                            state.eventSink(InboxScreen.Event.DeleteDraft(draftId))
+                                                        }
+                                                        hidden = hidden - draftId
+                                                    }
+                                                },
+                                            )
+                                        }
 
-                                    ScreenTab.SENT -> {
-                                        SentListContent(state = state)
+                                        ScreenTab.SENT -> {
+                                            SentListContent(state = state)
+                                        }
                                     }
                                 }
                             }
@@ -634,6 +661,7 @@ fun Inbox(
                 }
             }
         }
+        SnackbarHost(messages, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 88.dp))
     }
 }
 
@@ -805,7 +833,7 @@ fun InboxListContent(
                             )
                         },
                 ) {
-                    items(state.emails) { email ->
+                    items(state.emails, key = { it.id }) { email ->
                         ExpressiveEmailItem(
                             email = email,
                             onClick = { onEmailClicked(email.id) },
@@ -834,7 +862,7 @@ fun DraftsListContent(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 5.dp),
         ) {
-            items(state.emails) { draft ->
+            items(state.emails, key = { it.id }) { draft ->
                 ExpressiveDraftItem(
                     draft = draft,
                     onClick = { onDraftClicked(draft.id) },
@@ -860,10 +888,10 @@ fun SentListContent(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 5.dp),
         ) {
-            items(state.emails) { email ->
+            items(state.emails, key = { it.id }) { email ->
                 ExpressiveEmailItem(
                     email = email,
-                    onClick = {},
+                    onClick = { state.eventSink(InboxScreen.Event.EmailClicked(email.id)) },
                 )
             }
         }
@@ -876,9 +904,10 @@ fun ExpressiveEmailItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val status = stringResource(if (email.isRead) R.string.read else R.string.unread)
     androidx.compose.material3.Card(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().semantics { stateDescription = status },
         shape = MaterialTheme.shapes.large,
         border =
             BorderStroke(
