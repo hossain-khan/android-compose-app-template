@@ -3,6 +3,7 @@ package dev.hossain.compose.example.circuit
 import com.google.common.truth.Truth.assertThat
 import com.slack.circuit.test.FakeNavigator
 import com.slack.circuit.test.test
+import dev.hossain.compose.example.R
 import dev.hossain.compose.example.data.AppVersionService
 import dev.hossain.compose.example.data.network.NetworkMonitor
 import dev.hossain.compose.example.data.preferences.ThemeMode
@@ -64,7 +65,7 @@ class InboxPresenterTest {
                 assertThat(awaitItem()).isEqualTo(InboxScreen.State.Loading)
 
                 val errorState = awaitItem() as InboxScreen.State.Error
-                assertThat(errorState.message).isEqualTo("Network error")
+                assertThat(errorState.message).isEqualTo(R.string.load_failed)
             }
         }
 

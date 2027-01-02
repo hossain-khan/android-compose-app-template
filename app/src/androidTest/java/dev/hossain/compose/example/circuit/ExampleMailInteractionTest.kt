@@ -1,10 +1,17 @@
 package dev.hossain.compose.example.circuit
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
 import com.google.common.truth.Truth.assertThat
 import dev.hossain.compose.example.data.model.Email
 import dev.hossain.compose.example.ui.theme.CircuitAppTheme
@@ -19,7 +26,8 @@ class ExampleMailInteractionTest {
     @Test
     fun invalidRecipientAndDiscardProtection() {
         val events = mutableListOf<ComposeEmailScreen.Event>()
-        compose.setContent {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
             CircuitAppTheme {
                 ComposeEmailContent(
                     ComposeEmailScreen.State.Success("invalid", "Hello", "Text", false, hasChanges = true, eventSink = events::add),
@@ -28,6 +36,7 @@ class ExampleMailInteractionTest {
         }
         compose.onNodeWithText("Send").assertIsNotEnabled()
         compose.onNodeWithContentDescription("Back").performClick()
+        restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithText("Keep editing").performClick()
         compose.runOnIdle { assertThat(events).isEmpty() }
         compose.onNodeWithContentDescription("Back").performClick()
@@ -47,6 +56,16 @@ class ExampleMailInteractionTest {
         compose.onNodeWithText("Undo").performClick()
         compose.onNodeWithContentDescription("Delete draft").assertExists()
         compose.runOnIdle { assertThat(events).isEmpty() }
+    }
+
+    @Test
+    fun unreadStatusAtLargeFontScale() {
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)) {
+                CircuitAppTheme { ExpressiveEmailItem(email, onClick = {}) }
+            }
+        }
+        compose.onNodeWithText("Meeting").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Unread"))
     }
 
     @Test

@@ -11,6 +11,7 @@ package dev.hossain.compose.example.circuit.overlay
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +19,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -78,6 +81,7 @@ private fun AppInfoContent(
             modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -87,12 +91,12 @@ private fun AppInfoContent(
         ) {
             Icon(
                 painter = painterResource(id = R.drawable.baseline_info_24),
-                contentDescription = "App Info",
+                contentDescription = stringResource(R.string.mail_app_info),
                 tint = MaterialTheme.colorScheme.primary,
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "App Information",
+                text = stringResource(R.string.mail_app_information),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
             )
@@ -100,35 +104,35 @@ private fun AppInfoContent(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        InfoRow(label = "App Name", value = "Circuit App Template")
-        InfoRow(label = "Version", value = BuildConfig.VERSION_NAME)
-        InfoRow(label = "Package", value = BuildConfig.APPLICATION_ID)
-        InfoRow(label = "Built Type", value = BuildConfig.BUILD_TYPE)
-        InfoRow(label = "Framework", value = "Circuit + Compose + Metro")
+        InfoRow(label = stringResource(R.string.mail_app_name), value = stringResource(R.string.app_name))
+        InfoRow(label = stringResource(R.string.mail_version), value = BuildConfig.VERSION_NAME)
+        InfoRow(label = stringResource(R.string.mail_package), value = BuildConfig.APPLICATION_ID)
+        InfoRow(label = stringResource(R.string.mail_built_type), value = BuildConfig.BUILD_TYPE)
+        InfoRow(label = stringResource(R.string.mail_framework), value = "Circuit + Compose + Metro")
 
         Spacer(modifier = Modifier.height(16.dp))
 
         Text(
-            text = "Theme Preference (DataStore)",
+            text = stringResource(R.string.mail_theme_preference_datastore),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
         )
         Spacer(modifier = Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = currentThemeMode == ThemeMode.SYSTEM,
                 onClick = { onThemeModeSelected(ThemeMode.SYSTEM) },
-                label = { Text("System") },
+                label = { Text(stringResource(R.string.mail_system)) },
             )
             FilterChip(
                 selected = currentThemeMode == ThemeMode.LIGHT,
                 onClick = { onThemeModeSelected(ThemeMode.LIGHT) },
-                label = { Text("Light") },
+                label = { Text(stringResource(R.string.mail_light)) },
             )
             FilterChip(
                 selected = currentThemeMode == ThemeMode.DARK,
                 onClick = { onThemeModeSelected(ThemeMode.DARK) },
-                label = { Text("Dark") },
+                label = { Text(stringResource(R.string.mail_dark)) },
             )
         }
 
@@ -156,7 +160,7 @@ private fun AppInfoContent(
             onClick = { confirmingReset.value = true },
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("Reset Demo Emails")
+            Text(stringResource(R.string.mail_reset_demo_emails))
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -165,7 +169,7 @@ private fun AppInfoContent(
             onClick = onDismiss,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("Close")
+            Text(stringResource(R.string.mail_close))
         }
     }
 }

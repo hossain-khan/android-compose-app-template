@@ -48,6 +48,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -88,13 +91,13 @@ data class ComposeEmailScreen(
             val subject: String,
             val body: String,
             val isSaving: Boolean,
-            val errorMessage: String? = null,
+            val errorMessage: Int? = null,
             val hasChanges: Boolean = false,
             val eventSink: (Event) -> Unit,
         ) : State
 
         data class Error(
-            val message: String,
+            val message: Int,
             val eventSink: (Event) -> Unit,
         ) : State
     }
@@ -138,8 +141,8 @@ class ComposeEmailPresenter(
         var body by rememberSaveable { mutableStateOf("") }
         var isSaving by retain { mutableStateOf(false) }
         var isLoading by rememberSaveable { mutableStateOf(screen.draftId != null) }
-        var loadError by retain { mutableStateOf<String?>(null) }
-        var actionError by retain { mutableStateOf<String?>(null) }
+        var loadError by retain { mutableStateOf<Int?>(null) }
+        var actionError by retain { mutableStateOf<Int?>(null) }
         var original by rememberSaveable { mutableStateOf(listOf(screen.replyTo, screen.replySubject, "")) }
         var pendingAction by retain { mutableStateOf<PendingAction?>(null) }
 
@@ -157,12 +160,12 @@ class ComposeEmailPresenter(
                         body = draft.body
                         original = listOf(to, subject, body)
                     } else {
-                        loadError = "Draft not found"
+                        loadError = R.string.draft_missing
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    loadError = e.message ?: "Failed to load draft"
+                    loadError = R.string.load_failed
                 } finally {
                     isLoading = false
                 }
@@ -182,7 +185,7 @@ class ComposeEmailPresenter(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                actionError = if (action == PendingAction.SEND) "Send failed" else "Save failed"
+                actionError = if (action == PendingAction.SEND) R.string.send_failed else R.string.save_failed
             } finally {
                 isSaving = false
                 pendingAction = null
@@ -290,13 +293,13 @@ fun ComposeEmailContent(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = stringResource(if (state.message == "Draft not found") R.string.draft_missing else R.string.load_failed),
+                        text = stringResource(state.message),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.padding(16.dp),
                     )
                     Button(onClick = { state.eventSink(ComposeEmailScreen.Event.OnBack) }) {
-                        Text("Go Back")
+                        Text(stringResource(R.string.mail_go_back))
                     }
                 }
             }
@@ -345,7 +348,7 @@ fun ComposeEmailContent(
                     containerColor = Color.Transparent,
                     topBar = {
                         CenterAlignedTopAppBar(
-                            title = { Text("Compose Email") },
+                            title = { Text(stringResource(R.string.mail_compose_email)) },
                             colors =
                                 TopAppBarDefaults.topAppBarColors(
                                     containerColor = Color.Transparent,
@@ -354,7 +357,7 @@ fun ComposeEmailContent(
                                 IconButton(onClick = ::goBack, enabled = !state.isSaving) {
                                     Icon(
                                         painter = painterResource(id = R.drawable.arrow_back_24dp),
-                                        contentDescription = "Back",
+                                        contentDescription = stringResource(R.string.mail_back),
                                     )
                                 }
                             },
@@ -385,7 +388,7 @@ fun ComposeEmailContent(
                                     if (!validRecipients) Text(stringResource(R.string.recipient_hint))
                                 },
                                 onValueChange = { state.eventSink(ComposeEmailScreen.Event.OnToChanged(it)) },
-                                label = { Text("To") },
+                                label = { Text(stringResource(R.string.mail_to)) },
                                 leadingIcon = {
                                     Icon(
                                         painter = painterResource(id = R.drawable.baseline_person_24),
@@ -409,7 +412,7 @@ fun ComposeEmailContent(
                             OutlinedTextField(
                                 value = state.subject,
                                 onValueChange = { state.eventSink(ComposeEmailScreen.Event.OnSubjectChanged(it)) },
-                                label = { Text("Subject") },
+                                label = { Text(stringResource(R.string.mail_subject)) },
                                 leadingIcon = {
                                     Icon(
                                         painter = painterResource(id = R.drawable.edit_24dp),
@@ -434,7 +437,7 @@ fun ComposeEmailContent(
                             OutlinedTextField(
                                 value = state.body,
                                 onValueChange = { state.eventSink(ComposeEmailScreen.Event.OnBodyChanged(it)) },
-                                label = { Text("Body") },
+                                label = { Text(stringResource(R.string.mail_body)) },
                                 keyboardOptions =
                                     KeyboardOptions(
                                         keyboardType = KeyboardType.Text,
@@ -450,13 +453,10 @@ fun ComposeEmailContent(
                             Spacer(modifier = Modifier.height(16.dp))
                             if (state.errorMessage != null) {
                                 Text(
-                                    text =
-                                        stringResource(
-                                            if (state.errorMessage == "Send failed") R.string.send_failed else R.string.save_failed,
-                                        ),
+                                    text = stringResource(state.errorMessage),
                                     color = MaterialTheme.colorScheme.error,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.padding(bottom = 16.dp),
+                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.padding(bottom = 16.dp),
                                 )
                             }
                             Row(modifier = Modifier.fillMaxWidth()) {
@@ -465,7 +465,7 @@ fun ComposeEmailContent(
                                     modifier = Modifier.weight(1f),
                                     enabled = !state.isSaving,
                                 ) {
-                                    Text("Save Draft")
+                                    Text(stringResource(R.string.mail_save_draft))
                                 }
                                 Spacer(modifier = Modifier.padding(horizontal = 8.dp))
                                 Button(
@@ -473,7 +473,7 @@ fun ComposeEmailContent(
                                     modifier = Modifier.weight(1f),
                                     enabled = validRecipients && !state.isSaving,
                                 ) {
-                                    Text("Send")
+                                    Text(stringResource(R.string.mail_send))
                                 }
                             }
                         }
