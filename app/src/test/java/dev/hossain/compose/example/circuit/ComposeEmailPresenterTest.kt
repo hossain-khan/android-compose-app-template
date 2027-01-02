@@ -3,6 +3,7 @@ package dev.hossain.compose.example.circuit
 import com.google.common.truth.Truth.assertThat
 import com.slack.circuit.test.FakeNavigator
 import com.slack.circuit.test.test
+import dev.hossain.compose.example.R
 import dev.hossain.compose.example.data.model.Email
 import dev.hossain.compose.example.data.repository.EmailRepository
 import kotlinx.coroutines.flow.Flow
@@ -110,7 +111,7 @@ class ComposeEmailPresenterTest {
                 assertThat(awaitItem()).isEqualTo(ComposeEmailScreen.State.Loading)
 
                 val error = awaitItem() as ComposeEmailScreen.State.Error
-                assertThat(error.message).isEqualTo("Draft not found")
+                assertThat(error.message).isEqualTo(R.string.draft_missing)
             }
         }
 
@@ -130,7 +131,7 @@ class ComposeEmailPresenterTest {
                 assertThat(awaitItem()).isEqualTo(ComposeEmailScreen.State.Loading)
 
                 val error = awaitItem() as ComposeEmailScreen.State.Error
-                assertThat(error.message).isEqualTo("Load failed")
+                assertThat(error.message).isEqualTo(R.string.load_failed)
             }
         }
 
@@ -202,7 +203,7 @@ class ComposeEmailPresenterTest {
                 awaitItem() // isSaving = true
                 val failed = awaitItem() as ComposeEmailScreen.State.Success
                 assertThat(failed.isSaving).isFalse()
-                assertThat(failed.errorMessage).isEqualTo("Send failed")
+                assertThat(failed.errorMessage).isEqualTo(R.string.send_failed)
             }
         }
 }

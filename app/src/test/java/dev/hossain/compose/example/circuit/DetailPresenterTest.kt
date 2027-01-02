@@ -3,6 +3,7 @@ package dev.hossain.compose.example.circuit
 import com.google.common.truth.Truth.assertThat
 import com.slack.circuit.test.FakeNavigator
 import com.slack.circuit.test.test
+import dev.hossain.compose.example.R
 import dev.hossain.compose.example.data.ExampleEmailValidator
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -81,7 +82,7 @@ class DetailPresenterTest {
                 assertThat(awaitItem()).isEqualTo(DetailScreen.State.Loading)
 
                 val errorState = awaitItem() as DetailScreen.State.Error
-                assertThat(errorState.message).isEqualTo("Email not found")
+                assertThat(errorState.message).isEqualTo(R.string.email_missing)
             }
         }
 
@@ -103,7 +104,7 @@ class DetailPresenterTest {
                 assertThat(awaitItem()).isEqualTo(DetailScreen.State.Loading)
 
                 val errorState = awaitItem() as DetailScreen.State.Error
-                assertThat(errorState.message).isEqualTo("Connection timeout")
+                assertThat(errorState.message).isEqualTo(R.string.load_failed)
             }
         }
 

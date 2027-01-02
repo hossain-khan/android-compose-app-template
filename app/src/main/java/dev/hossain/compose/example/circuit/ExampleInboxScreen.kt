@@ -30,7 +30,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -81,6 +83,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -138,7 +142,7 @@ data object InboxScreen : Screen {
         ) : State
 
         data class Error(
-            val message: String,
+            val message: Int,
             val eventSink: (Event) -> Unit,
         ) : State
     }
@@ -206,7 +210,7 @@ class InboxPresenter(
     override fun present(): InboxScreen.State {
         var emails by retain { mutableStateOf<List<Email>?>(null) }
         var selectedTab by rememberSaveable { mutableStateOf(ScreenTab.INBOX) }
-        var errorMessage by retain { mutableStateOf<String?>(null) }
+        var errorMessage by retain { mutableStateOf<Int?>(null) }
         var showAppInfo by retain { mutableStateOf(false) }
         var isRefreshing by retain { mutableStateOf(false) }
         var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -243,7 +247,7 @@ class InboxPresenter(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                errorMessage = e.message ?: "Unknown error"
+                errorMessage = R.string.load_failed
             } finally {
                 isRefreshing = false
             }
@@ -400,6 +404,9 @@ fun Inbox(
     state: InboxScreen.State,
     modifier: Modifier = Modifier,
 ) {
+    val inboxScroll = rememberLazyListState()
+    val draftsScroll = rememberLazyListState()
+    val sentScroll = rememberLazyListState()
     val messages = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val removed = stringResource(R.string.deleted)
@@ -432,13 +439,13 @@ fun Inbox(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
-                            text = stringResource(R.string.load_failed),
+                            text = stringResource(state.message),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.padding(16.dp),
                         )
                         Button(onClick = { state.eventSink(InboxScreen.Event.Retry) }) {
-                            Text("Retry")
+                            Text(stringResource(R.string.mail_retry))
                         }
                     }
                 }
@@ -479,10 +486,10 @@ fun Inbox(
                             icon = {
                                 Icon(
                                     painter = painterResource(id = R.drawable.email_24dp),
-                                    contentDescription = "Inbox",
+                                    contentDescription = null,
                                 )
                             },
-                            label = { Text("Inbox") },
+                            label = { Text(stringResource(R.string.mail_inbox)) },
                         )
                         item(
                             selected = state.selectedTab == ScreenTab.DRAFTS,
@@ -490,10 +497,10 @@ fun Inbox(
                             icon = {
                                 Icon(
                                     painter = painterResource(id = R.drawable.edit_24dp),
-                                    contentDescription = "Drafts",
+                                    contentDescription = null,
                                 )
                             },
-                            label = { Text("Drafts") },
+                            label = { Text(stringResource(R.string.mail_drafts)) },
                         )
                         item(
                             selected = state.selectedTab == ScreenTab.SENT,
@@ -501,10 +508,10 @@ fun Inbox(
                             icon = {
                                 Icon(
                                     painter = painterResource(id = R.drawable.send_24dp),
-                                    contentDescription = "Sent",
+                                    contentDescription = null,
                                 )
                             },
-                            label = { Text("Sent") },
+                            label = { Text(stringResource(R.string.mail_sent)) },
                         )
                     },
                 ) {
@@ -519,6 +526,7 @@ fun Inbox(
                             value = navigator.scaffoldValue,
                             listPane = {
                                 InboxListContent(
+                                    scroll = inboxScroll,
                                     state = state,
                                     isWideScreen = true,
                                     onEmailClicked = { emailId ->
@@ -539,7 +547,7 @@ fun Inbox(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
-                                            text = "Select an email to read",
+                                            text = stringResource(R.string.mail_select_an_email_to_read),
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -572,9 +580,9 @@ fun Inbox(
                                             Text(
                                                 text =
                                                     when (state.selectedTab) {
-                                                        ScreenTab.INBOX -> "Inbox"
-                                                        ScreenTab.DRAFTS -> "Drafts"
-                                                        ScreenTab.SENT -> "Sent"
+                                                        ScreenTab.INBOX -> stringResource(R.string.mail_inbox)
+                                                        ScreenTab.DRAFTS -> stringResource(R.string.mail_drafts)
+                                                        ScreenTab.SENT -> stringResource(R.string.mail_sent)
                                                     },
                                                 style = MaterialTheme.typography.titleLarge,
                                             )
@@ -592,7 +600,7 @@ fun Inbox(
                                                 ) {
                                                     Icon(
                                                         painter = painterResource(id = R.drawable.baseline_info_24),
-                                                        contentDescription = "App Info",
+                                                        contentDescription = stringResource(R.string.mail_app_info),
                                                     )
                                                 }
                                             }
@@ -607,7 +615,7 @@ fun Inbox(
                                         ) {
                                             Icon(
                                                 painter = painterResource(id = R.drawable.add_24dp),
-                                                contentDescription = "New Email",
+                                                contentDescription = stringResource(R.string.mail_new_email),
                                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                             )
                                         }
@@ -623,6 +631,7 @@ fun Inbox(
                                     when (state.selectedTab) {
                                         ScreenTab.INBOX -> {
                                             InboxListContent(
+                                                scroll = inboxScroll,
                                                 state = state,
                                                 isWideScreen = false,
                                                 onEmailClicked = { emailId ->
@@ -633,6 +642,7 @@ fun Inbox(
 
                                         ScreenTab.DRAFTS -> {
                                             DraftsListContent(
+                                                scroll = draftsScroll,
                                                 state = state.copy(emails = state.emails.filterNot { it.id in hidden }),
                                                 onDraftClicked = { draftId ->
                                                     state.eventSink(InboxScreen.Event.DraftClicked(draftId))
@@ -651,7 +661,7 @@ fun Inbox(
                                         }
 
                                         ScreenTab.SENT -> {
-                                            SentListContent(state = state)
+                                            SentListContent(scroll = sentScroll, state = state)
                                         }
                                     }
                                 }
@@ -667,27 +677,16 @@ fun Inbox(
 
 @Composable
 fun ExpressiveLoadingIndicator(modifier: Modifier = Modifier) {
-    val infiniteTransition = rememberInfiniteTransition(label = "loading")
-    val animatedProgress by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec =
-            infiniteRepeatable(
-                animation = tween(durationMillis = 1500, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-        label = "progress",
-    )
-
+    val loading = stringResource(R.string.loading_mail)
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         LinearWavyProgressIndicator(
-            progress = { animatedProgress },
             modifier =
                 Modifier
+                    .semantics { stateDescription = loading }
                     .fillMaxWidth(0.6f)
                     .height(10.dp),
         )
@@ -698,7 +697,7 @@ fun ExpressiveLoadingIndicator(modifier: Modifier = Modifier) {
 fun OfflineBanner(
     isOnline: Boolean,
     modifier: Modifier = Modifier,
-    message: String = "You are currently offline",
+    message: String = stringResource(R.string.mail_you_are_currently_offline),
 ) {
     AnimatedVisibility(
         visible = !isOnline,
@@ -734,7 +733,7 @@ fun SearchAndFilterHeader(
     searchQuery: String,
     onSearchQueryChanged: (String) -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "Search emails...",
+    placeholder: String = stringResource(R.string.mail_search_emails),
     filters: (@Composable () -> Unit)? = null,
 ) {
     Column(modifier = modifier) {
@@ -745,7 +744,7 @@ fun SearchAndFilterHeader(
             leadingIcon = {
                 Icon(
                     painter = painterResource(id = R.drawable.search_24dp),
-                    contentDescription = "Search",
+                    contentDescription = null,
                 )
             },
             trailingIcon = {
@@ -753,7 +752,7 @@ fun SearchAndFilterHeader(
                     IconButton(onClick = { onSearchQueryChanged("") }) {
                         Icon(
                             painter = painterResource(id = R.drawable.close_24dp),
-                            contentDescription = "Clear",
+                            contentDescription = stringResource(R.string.mail_clear),
                         )
                     }
                 }
@@ -784,6 +783,7 @@ fun InboxListContent(
     isWideScreen: Boolean,
     onEmailClicked: (String) -> Unit,
     modifier: Modifier = Modifier,
+    scroll: LazyListState = rememberLazyListState(),
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         OfflineBanner(isOnline = state.isOnline)
@@ -796,7 +796,7 @@ fun InboxListContent(
                     FilterChip(
                         selected = state.showUnreadOnly,
                         onClick = { state.eventSink(InboxScreen.Event.OnToggleUnreadFilter(!state.showUnreadOnly)) },
-                        label = { Text("Unread only") },
+                        label = { Text(stringResource(R.string.mail_unread_only)) },
                     )
                 }
             },
@@ -809,10 +809,17 @@ fun InboxListContent(
         ) {
             if (state.emails.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No matching emails", style = MaterialTheme.typography.bodyMedium)
+                    val emptyMessage =
+                        if (state.showUnreadOnly || state.searchQuery.isNotBlank()) {
+                            R.string.mail_no_matching_emails
+                        } else {
+                            R.string.no_messages
+                        }
+                    Text(stringResource(emptyMessage), style = MaterialTheme.typography.bodyMedium)
                 }
             } else {
                 LazyColumn(
+                    state = scroll,
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding =
@@ -851,13 +858,15 @@ fun DraftsListContent(
     onDraftClicked: (String) -> Unit,
     onDelete: (String) -> Unit,
     modifier: Modifier = Modifier,
+    scroll: LazyListState = rememberLazyListState(),
 ) {
     if (state.emails.isEmpty()) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("No drafts", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.mail_no_drafts), style = MaterialTheme.typography.bodyMedium)
         }
     } else {
         LazyColumn(
+            state = scroll,
             modifier = modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 5.dp),
@@ -877,13 +886,15 @@ fun DraftsListContent(
 fun SentListContent(
     state: InboxScreen.State.Success,
     modifier: Modifier = Modifier,
+    scroll: LazyListState = rememberLazyListState(),
 ) {
     if (state.emails.isEmpty()) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("No sent emails", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.mail_no_sent_emails), style = MaterialTheme.typography.bodyMedium)
         }
     } else {
         LazyColumn(
+            state = scroll,
             modifier = modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 5.dp),
@@ -995,7 +1006,7 @@ fun ExpressiveEmailItem(
                     Text(
                         text = email.timestamp,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Spacer(modifier = Modifier.height(4.dp))
@@ -1052,16 +1063,16 @@ fun ExpressiveDraftItem(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = draft.subject.ifBlank { "(no subject)" },
+                    text = draft.subject.ifBlank { stringResource(R.string.mail_no_subject) },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                 )
                 if (draft.recipients.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "To: ${draft.recipients.joinToString(", ")}",
+                        text = stringResource(R.string.mail_recipients, draft.recipients.joinToString(", ")),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
@@ -1070,13 +1081,13 @@ fun ExpressiveDraftItem(
                 Text(
                     text = draft.timestamp,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             IconButton(onClick = onDelete) {
                 Icon(
                     painter = painterResource(id = R.drawable.delete_24dp),
-                    contentDescription = "Delete draft",
+                    contentDescription = stringResource(R.string.mail_delete_draft),
                     tint = MaterialTheme.colorScheme.error,
                 )
             }

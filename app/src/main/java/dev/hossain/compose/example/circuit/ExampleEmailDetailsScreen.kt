@@ -63,6 +63,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -103,7 +106,7 @@ data class DetailScreen(
         ) : State
 
         data class Error(
-            val message: String,
+            val message: Int,
             val eventSink: (Event) -> Unit,
         ) : State
     }
@@ -131,7 +134,7 @@ class DetailPresenter(
     @Composable
     override fun present(): DetailScreen.State {
         var email by retain { mutableStateOf<Email?>(null) }
-        var errorMessage by retain { mutableStateOf<String?>(null) }
+        var errorMessage by retain { mutableStateOf<Int?>(null) }
         var retryTrigger by retain { mutableIntStateOf(0) }
 
         LaunchedEffect(retryTrigger) {
@@ -146,7 +149,7 @@ class DetailPresenter(
                     }
                 email = loadedEmail
                 if (loadedEmail == null) {
-                    errorMessage = "Email not found"
+                    errorMessage = R.string.email_missing
                 } else if (!screen.sent && !loadedEmail.isRead) {
                     try {
                         email = emailRepository.updateEmailReadStatus(screen.emailId, isRead = true)
@@ -158,7 +161,7 @@ class DetailPresenter(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                errorMessage = e.message ?: "Unknown error"
+                errorMessage = R.string.load_failed
             }
         }
 
@@ -242,12 +245,12 @@ fun EmailDetailContent(
                 modifier = modifier,
                 topBar = {
                     TopAppBar(
-                        title = { Text("Email") },
+                        title = { Text(stringResource(R.string.mail_email)) },
                         navigationIcon = {
                             IconButton(onClick = { state.eventSink(DetailScreen.Event.BackClicked) }) {
                                 Icon(
                                     painter = painterResource(id = R.drawable.arrow_back_24dp),
-                                    contentDescription = "Back",
+                                    contentDescription = stringResource(R.string.mail_back),
                                 )
                             }
                         },
@@ -260,13 +263,13 @@ fun EmailDetailContent(
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = stringResource(if (state.message == "Email not found") R.string.email_missing else R.string.load_failed),
+                            text = stringResource(state.message),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.padding(16.dp),
                         )
                         Button(onClick = { state.eventSink(DetailScreen.Event.Retry) }) {
-                            Text("Retry")
+                            Text(stringResource(R.string.mail_retry))
                         }
                     }
                 }
@@ -304,7 +307,7 @@ fun EmailDetailContent(
                                 IconButton(onClick = { state.eventSink(DetailScreen.Event.BackClicked) }) {
                                     Icon(
                                         painter = painterResource(id = R.drawable.arrow_back_24dp),
-                                        contentDescription = "Back",
+                                        contentDescription = stringResource(R.string.mail_back),
                                     )
                                 }
                             },
@@ -363,7 +366,7 @@ fun EmailDetailContent(
                                             )
                                         }
                                         Text(
-                                            text = "To: ${email.recipients.joinToString(", ")}",
+                                            text = stringResource(R.string.mail_recipients, email.recipients.joinToString(", ")),
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -389,7 +392,7 @@ fun EmailDetailContent(
                                 IconButton(onClick = { state.eventSink(DetailScreen.Event.BackClicked) }) {
                                     Icon(
                                         painter = painterResource(id = R.drawable.arrow_back_24dp),
-                                        contentDescription = "Back",
+                                        contentDescription = stringResource(R.string.mail_back),
                                     )
                                 }
                             },
@@ -397,7 +400,7 @@ fun EmailDetailContent(
                                 IconButton(onClick = { state.eventSink(DetailScreen.Event.ComposeClicked) }) {
                                     Icon(
                                         painter = painterResource(id = R.drawable.edit_24dp),
-                                        contentDescription = "Compose",
+                                        contentDescription = stringResource(R.string.mail_compose),
                                     )
                                 }
                             },
@@ -408,7 +411,7 @@ fun EmailDetailContent(
                                 ) {
                                     Icon(
                                         painter = painterResource(id = R.drawable.send_24dp),
-                                        contentDescription = "Reply",
+                                        contentDescription = stringResource(R.string.mail_reply),
                                     )
                                 }
                             },
