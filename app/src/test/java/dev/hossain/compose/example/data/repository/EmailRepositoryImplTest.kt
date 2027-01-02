@@ -158,9 +158,11 @@ class EmailRepositoryImplTest {
                     to = "alice@example.com, bob@example.com",
                     subject = "WIP",
                     body = "Draft body",
+                    draftId = "existing",
                 )
 
             assertThat(draft.subject).isEqualTo("WIP")
+            assertThat(apiService.lastCreateDraftRequest?.id).isEqualTo("existing")
             assertThat(apiService.lastCreateDraftRequest?.recipients)
                 .containsExactly("alice@example.com", "bob@example.com")
                 .inOrder()

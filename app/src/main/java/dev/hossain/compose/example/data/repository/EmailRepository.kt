@@ -79,6 +79,7 @@ interface EmailRepository {
         to: String,
         subject: String,
         body: String,
+        draftId: String? = null,
     ): Email
 
     /**

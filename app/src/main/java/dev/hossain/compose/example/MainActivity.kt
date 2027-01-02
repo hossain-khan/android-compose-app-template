@@ -3,14 +3,17 @@ package dev.hossain.compose.example
 import android.app.Activity
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import com.slack.circuit.foundation.Circuit
 import com.slack.circuit.foundation.CircuitCompositionLocals
 import com.slack.circuit.foundation.NavigableCircuitContent
@@ -81,17 +84,21 @@ class MainActivity(
                     val navigator = rememberCircuitNavigator(navStack)
 
                     // See https://slackhq.github.io/circuit/shared-elements/
-                    SharedElementTransitionLayout {
-                        // See https://slackhq.github.io/circuit/overlays/
-                        ContentWithOverlays {
-                            NavigableCircuitContent(
-                                navigator = navigator,
-                                navStack = navStack,
-                                decoratorFactory =
-                                    remember {
-                                        GestureNavigationDecorationFactory()
-                                    },
-                            )
+                    CompositionLocalProvider(
+                        LocalShowMessage provides { message -> Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show() },
+                    ) {
+                        SharedElementTransitionLayout {
+                            // See https://slackhq.github.io/circuit/overlays/
+                            ContentWithOverlays {
+                                NavigableCircuitContent(
+                                    navigator = navigator,
+                                    navStack = navStack,
+                                    decoratorFactory =
+                                        remember {
+                                            GestureNavigationDecorationFactory()
+                                        },
+                                )
+                            }
                         }
                     }
                 }
@@ -99,3 +106,5 @@ class MainActivity(
         }
     }
 }
+
+internal val LocalShowMessage = staticCompositionLocalOf<(Int) -> Unit> { {} }

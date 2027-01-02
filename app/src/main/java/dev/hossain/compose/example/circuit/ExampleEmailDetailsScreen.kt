@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -89,6 +90,7 @@ import kotlinx.serialization.Serializable
 @CircuitSerializable(AppScope::class)
 data class DetailScreen(
     val emailId: String,
+    val sent: Boolean = false,
 ) : Screen {
     // See https://slackhq.github.io/circuit/states-and-events/
     @Stable
@@ -112,6 +114,8 @@ data class DetailScreen(
 
         data object ReplyClicked : Event
 
+        data object ComposeClicked : Event
+
         data object Retry : Event
     }
 }
@@ -134,11 +138,16 @@ class DetailPresenter(
             email = null
             errorMessage = null
             try {
-                val loadedEmail = emailRepository.getEmail(screen.emailId)
+                val loadedEmail =
+                    if (screen.sent) {
+                        emailRepository.getSentEmails().find { it.id == screen.emailId }
+                    } else {
+                        emailRepository.getEmail(screen.emailId)
+                    }
                 email = loadedEmail
                 if (loadedEmail == null) {
                     errorMessage = "Email not found"
-                } else if (!loadedEmail.isRead) {
+                } else if (!screen.sent && !loadedEmail.isRead) {
                     try {
                         email = emailRepository.updateEmailReadStatus(screen.emailId, isRead = true)
                     } catch (e: CancellationException) {
@@ -155,9 +164,33 @@ class DetailPresenter(
 
         val eventSink: (DetailScreen.Event) -> Unit = { event ->
             when (event) {
-                DetailScreen.Event.BackClicked -> navigator.pop()
-                DetailScreen.Event.ReplyClicked -> navigator.goTo(ComposeEmailScreen())
-                DetailScreen.Event.Retry -> retryTrigger++
+                DetailScreen.Event.BackClicked -> {
+                    navigator.pop()
+                }
+
+                DetailScreen.Event.ComposeClicked -> {
+                    navigator.goTo(ComposeEmailScreen())
+                }
+
+                DetailScreen.Event.ReplyClicked -> {
+                    email?.let { message ->
+                        navigator.goTo(
+                            ComposeEmailScreen(
+                                replyTo = if (screen.sent) message.recipients.joinToString(", ") else message.senderEmail,
+                                replySubject =
+                                    if (message.subject.startsWith("Re:", ignoreCase = true)) {
+                                        message.subject
+                                    } else {
+                                        "Re: ${message.subject}"
+                                    },
+                            ),
+                        )
+                    }
+                }
+
+                DetailScreen.Event.Retry -> {
+                    retryTrigger++
+                }
             }
         }
 
@@ -227,7 +260,7 @@ fun EmailDetailContent(
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = state.message,
+                            text = stringResource(if (state.message == "Email not found") R.string.email_missing else R.string.load_failed),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.padding(16.dp),
@@ -361,7 +394,7 @@ fun EmailDetailContent(
                                 }
                             },
                             trailingContent = {
-                                IconButton(onClick = { state.eventSink(DetailScreen.Event.ReplyClicked) }) {
+                                IconButton(onClick = { state.eventSink(DetailScreen.Event.ComposeClicked) }) {
                                     Icon(
                                         painter = painterResource(id = R.drawable.edit_24dp),
                                         contentDescription = "Compose",
