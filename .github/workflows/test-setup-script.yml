@@ -60,6 +60,9 @@ jobs:
               - 'gradlew'
               - 'gradlew.bat'
               - 'AGENTS.md'
+              - 'README.md'
+              - 'RELEASE.md'
+              - 'keystore/README.md'
               - 'setup-project.sh'
               - 'setup-android-env.sh'
               - '.github/workflows/android-release.yml'
@@ -130,6 +133,17 @@ jobs:
           # Check that release workflow artifact prefix was updated (LocationHistory -> locationhistory)
           grep -q "APP_ARTIFACT_PREFIX: locationhistory" .github/workflows/android-release.yml || (echo "❌ Release artifact prefix not updated in android-release.yml" && exit 1)
           
+          # Generated projects should have self-contained signing instructions.
+          test -s RELEASE.md
+          test -s keystore/README.md
+          grep -Fq '(RELEASE.md)' README.md
+          grep -Fq '(keystore/README.md)' README.md
+          grep -Fq '(../RELEASE.md)' keystore/README.md
+          if grep -F -e 'hossain-khan/android-compose-app-template' -e '[YOUR-REPO]' README.md RELEASE.md keystore/README.md; then
+            echo "Release documentation still references the template or a placeholder repository"
+            exit 1
+          fi
+
           # Check that AGENTS.md was updated for the new project
           grep -q "dev/hossain/locationhistory" AGENTS.md || (echo "❌ Package path not updated in AGENTS.md" && exit 1)
           grep -q "LocationHistoryApp.kt" AGENTS.md || (echo "❌ Application class not updated in AGENTS.md" && exit 1)
